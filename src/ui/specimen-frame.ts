@@ -4,7 +4,7 @@ import { el } from "./dom.ts";
 /**
  * Whether the simulation has to be applied to the iframe. Firefox ignores an SVG
  * filter on the root element of a page, and Chromium ignores it on an isolated
- * iframe. See adr/0008.
+ * iframe. See adr/0009.
  */
 export const FILTERS_FRAME = CSS.supports("-moz-appearance", "none");
 

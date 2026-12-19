@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { simulate, type Vision } from "../src/color/metrics.ts";
+import { difference, simulate, type Vision } from "../src/color/metrics.ts";
 import type { Hex } from "../src/color/schema.ts";
-import { buildDocument, simulationFilter } from "../src/specimen/document.ts";
+import {
+	buildDocument,
+	type Content,
+	preciseSimulationFilter,
+} from "../src/specimen/document.ts";
 
 const CVD = ["protan", "deutan", "tritan"] as const;
 const panel = (page: Page) =>
@@ -29,16 +33,7 @@ async function pixels(page: Page, target: Locator, points: [number, number][]) {
 	);
 }
 
-const toLinear = (channel: number) => {
-	const value = channel / 255;
-	return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-};
-
-/**
- * Browsers round differently than we do, usually by less than 3 steps. Firefox
- * calculates in linear light with 8 bits, where one step is many steps of a very
- * dark channel. That can be visible, but adr/0008 accepts it.
- */
+/** Browsers round differently than we do, but not by more than a few steps. */
 function expectColor(
 	pixel: number[] | undefined,
 	color: Hex,
@@ -48,10 +43,10 @@ function expectColor(
 	[1, 3, 5].forEach((at, i) => {
 		const expected = Number.parseInt(want.slice(at, at + 2), 16);
 		const seen = pixel?.[i] ?? Number.NaN;
-		const isClose =
-			Math.abs(seen - expected) <= 3 ||
-			Math.abs(toLinear(seen) - toLinear(expected)) <= 1.5 / 255;
-		expect(isClose, `${vision}: ${pixel} instead of ${want}`).toBe(true);
+		expect(
+			Math.abs(seen - expected),
+			`${vision}: ${pixel} instead of ${want}`,
+		).toBeLessThanOrEqual(3);
 	});
 }
 
@@ -95,6 +90,35 @@ test("the simulations are shown next to the original", async ({ page }) => {
 	).toBeVisible();
 });
 
+/** Shows a document in a simulation, with the same distinction as in src/ui/specimen-frame.ts. */
+async function showProbe(
+	page: Page,
+	browserName: string,
+	content: Content,
+	vision: (typeof CVD)[number],
+): Promise<Locator> {
+	const filtersFrame = browserName === "firefox";
+	await page.evaluate(
+		([html, filter]) =>
+			new Promise<void>((done) => {
+				document.querySelector("#probe")?.remove();
+				const frame = document.createElement("iframe");
+				frame.id = "probe";
+				frame.setAttribute("sandbox", "");
+				frame.style.cssText = "border:0;width:300px;height:100px";
+				frame.style.filter = filter;
+				frame.onload = () => done();
+				frame.srcdoc = html;
+				document.body.prepend(frame);
+			}),
+		[
+			buildDocument(content, new Map(), filtersFrame ? "normal" : vision),
+			filtersFrame ? preciseSimulationFilter(vision) : "",
+		] as const,
+	);
+	return page.locator("#probe");
+}
+
 test("the simulation covers images, gradients and the page itself", async ({
 	page,
 	browserName,
@@ -108,28 +132,8 @@ test("the simulation covers images, gradients and the page itself", async ({
 	};
 	await page.goto("./");
 	for (const vision of CVD) {
-		await page.evaluate(
-			([html, filter]) =>
-				new Promise<void>((done) => {
-					document.querySelector("#probe")?.remove();
-					const frame = document.createElement("iframe");
-					frame.id = "probe";
-					frame.setAttribute("sandbox", "");
-					frame.style.cssText = "border:0;width:300px;height:100px";
-					frame.style.filter = filter;
-					frame.onload = () => done();
-					frame.srcdoc = html;
-					document.body.prepend(frame);
-				}),
-			// The same distinction as in src/ui/specimen-frame.ts.
-			browserName === "firefox"
-				? ([
-						buildDocument(content, new Map()),
-						simulationFilter(vision),
-					] as const)
-				: ([buildDocument(content, new Map(), vision), ""] as const),
-		);
-		const seen = await pixels(page, page.locator("#probe"), [
+		const probe = await showProbe(page, browserName, content, vision);
+		const seen = await pixels(page, probe, [
 			[50, 50],
 			[150, 50],
 			[250, 50],
@@ -137,5 +141,43 @@ test("the simulation covers images, gradients and the page itself", async ({
 		expectColor(seen[0], "#2f6f5e", vision);
 		expectColor(seen[1], "#e9b44c", vision);
 		expectColor(seen[2], "#7fb8a8", vision);
+	}
+});
+
+test("very dark colors are as precise as all others", async ({
+	page,
+	browserName,
+}) => {
+	const channels = [0, 6, 13, 23, 45, 71];
+	const colors = channels.flatMap((r) =>
+		channels.flatMap((g) =>
+			channels.map((b) => {
+				const digits = [r, g, b].map((c) => c.toString(16).padStart(2, "0"));
+				return `#${digits.join("")}` as Hex;
+			}),
+		),
+	);
+	const content = {
+		html: colors.map((c) => `<i style="background:${c}"></i>`).join(""),
+		css: "body{margin:0;display:flex;flex-wrap:wrap}i{width:10px;height:10px}",
+	};
+	await page.goto("./");
+	for (const vision of CVD) {
+		const seen = await pixels(
+			page,
+			await showProbe(page, browserName, content, vision),
+			colors.map((_, i) => [(i % 30) * 10 + 5, Math.floor(i / 30) * 10 + 5]),
+		);
+		for (const [i, color] of colors.entries()) {
+			const digits = (seen[i] ?? [])
+				.slice(0, 3)
+				.map((c) => c.toString(16).padStart(2, "0"));
+			const painted = `#${digits.join("")}` as Hex;
+			const want = simulate(color, vision);
+			expect(
+				difference(painted, want),
+				`${vision} ${color}: ${painted} instead of ${want}`,
+			).toBeLessThan(2.5);
+		}
 	}
 });

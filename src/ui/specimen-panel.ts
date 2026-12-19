@@ -5,8 +5,8 @@ import type { Store } from "../palette/store.ts";
 import {
 	buildDocument,
 	paletteProperties,
+	preciseSimulationFilter,
 	roleProperties,
-	simulationFilter,
 } from "../specimen/document.ts";
 import { ROLES, type Role, resolveRoles } from "../specimen/roles.ts";
 import { SPECIMENS } from "../specimen/specimens.ts";
@@ -50,7 +50,9 @@ export function createSpecimenPanel(store: Store): Panel {
 		const box = el("input", { type: "checkbox", checked: vision === "normal" });
 		box.addEventListener("change", renderFrames);
 		const frame = createSpecimenFrame(
-			FILTERS_FRAME && vision !== "normal" ? simulationFilter(vision) : "",
+			FILTERS_FRAME && vision !== "normal"
+				? preciseSimulationFilter(vision)
+				: "",
 		);
 		const figure = el("figure", {}, el("figcaption", {}, label), frame.element);
 		return { vision, label, box, frame, figure };

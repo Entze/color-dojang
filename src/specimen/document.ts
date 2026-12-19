@@ -16,15 +16,72 @@ import { type Role, readableOn } from "./roles.ts";
 const POLICY =
 	"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none'";
 
-/** The address of an SVG filter that simulates a vision, for the CSS property `filter`. */
-export function simulationFilter(vision: Exclude<Vision, "normal">): string {
+type Deficiency = Exclude<Vision, "normal">;
+
+function filterAddress(space: "linearRGB" | "sRGB", steps: string): string {
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg"><filter id="f" x="0" y="0" width="1" height="1" color-interpolation-filters="${space}">${steps}</filter></svg>`;
+	const encoded = encodeURIComponent(svg).replaceAll("'", "%27");
+	return `url('data:image/svg+xml,${encoded}#f')`;
+}
+
+function matrixStep(vision: Deficiency): string {
 	const values = CVD_MATRICES[vision]
 		.map((row) => `${row.join(" ")} 0 0`)
 		.concat("0 0 0 1 0")
 		.join(" ");
-	const svg = `<svg xmlns="http://www.w3.org/2000/svg"><filter id="f" x="0" y="0" width="1" height="1" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="${values}"/></filter></svg>`;
-	const encoded = encodeURIComponent(svg).replaceAll("'", "%27");
-	return `url('data:image/svg+xml,${encoded}#f')`;
+	return `<feColorMatrix type="matrix" values="${values}"/>`;
+}
+
+/** The address of an SVG filter that simulates a vision, for the CSS property `filter`. */
+export function simulationFilter(vision: Deficiency): string {
+	return filterAddress("linearRGB", matrixStep(vision));
+}
+
+/** Linear light is multiplied by one of these for dark colors, so that 8 bits are enough. */
+const DARK_SCALES = [4, 16];
+
+const toLinear = (value: number) =>
+	value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+const fromLinear = (light: number) =>
+	light <= 0.0031308 ? light * 12.92 : 1.055 * light ** (1 / 2.4) - 0.055;
+
+/** A table with the result of a function for each of the 256 values of a channel. */
+function tableStep(
+	channels: string,
+	calculate: (value: number) => number,
+): string {
+	const values = Array.from({ length: 256 }, (_, i) =>
+		Number(Math.min(1, calculate(i / 255)).toFixed(4)),
+	).join(" ");
+	return [...channels]
+		.map((c) => `<feFunc${c} type="discrete" tableValues="${values}"/>`)
+		.join("");
+}
+
+/**
+ * Like `simulationFilter`, but precise in engines that calculate linear light
+ * with 8 bits per channel. Dark colors are calculated again with more light, and
+ * that result covers the others wherever no channel is cut off by it.
+ * See adr/0009.
+ */
+export function preciseSimulationFilter(vision: Deficiency): string {
+	const simulated = (scale: number) =>
+		`<feComponentTransfer in="SourceGraphic">${tableStep("RGB", (value) => scale * toLinear(value))}</feComponentTransfer>${matrixStep(vision)}<feComponentTransfer result="scaled">${tableStep("RGB", (light) => fromLinear(light / scale))}</feComponentTransfer>`;
+	const covering = DARK_SCALES.map((scale) => {
+		// Opaque where the channel is not cut off.
+		const isDark = tableStep("A", (value) =>
+			scale * toLinear(value) <= 1 ? 1 : 0,
+		);
+		const cuts = ["1 0 0", "0 1 0", "0 0 1"].map(
+			(channel) =>
+				`<feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 ${channel} 0 0"/><feComponentTransfer result="mask">${isDark}</feComponentTransfer><feComposite in="scaled" in2="mask" operator="in" result="scaled"/>`,
+		);
+		return `${simulated(scale)}${cuts.join("")}<feComposite in="scaled" in2="total" operator="over" result="total"/>`;
+	});
+	return filterAddress(
+		"sRGB",
+		`${simulated(1)}<feOffset result="total"/>${covering.join("")}`,
+	);
 }
 
 /** The name of the custom property for a color, such as `--accent-2` for “Accent 2”. */
@@ -75,7 +132,7 @@ export function buildDocument(
 		.join(";");
 	// On the root element, so that the filter covers the whole page, which has to
 	// fill the frame for that. Inline and important, so that the style sheet
-	// cannot turn it off by accident. See adr/0008 for the engine that needs the
+	// cannot turn it off by accident. See adr/0009 for the engine that needs the
 	// filter in another place.
 	const filter =
 		vision === "normal"
