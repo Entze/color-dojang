@@ -6,6 +6,7 @@
  * anyway, so that the user can be told, and addresses that a browser might
  * connect to while the user presses a link.
  */
+import { findInCss, findInSrcset, isInline, isScript } from "./addresses.ts";
 import type { Content } from "./document.ts";
 
 export interface Loaded extends Content {
@@ -13,91 +14,132 @@ export interface Loaded extends Content {
 	readonly blocked: readonly string[];
 }
 
-const SCRIPTS = "script";
 const FRAMES = "iframe, frame, object, embed, portal";
-/** Attributes whose address a browser loads without the help of the user. */
-const SOURCES = [
-	"src",
-	"srcset",
-	"poster",
-	"background",
-	"data",
-	"imagesrcset",
-];
+const MEDIA = "video, audio, track, video > source, audio > source";
+/** Kinds of links that make a browser connect or load something. */
+const LOADING =
+	/\b(stylesheet|preload|modulepreload|prefetch|prerender|preconnect|dns-prefetch|icon|apple-touch-icon|mask-icon|manifest)\b/i;
+/** Attributes of SVG elements that take the same values as CSS properties. */
+const PRESENTATION =
+	/^(fill|stroke|filter|mask|clip-path|cursor|marker|marker-start|marker-mid|marker-end)$/;
 
-const isInline = (address: string) => /^\s*(data:|#|$)/i.test(address);
-const isScriptAddress = (address: string) =>
-	// Browsers ignore control characters and spaces in front of and inside of it.
-	/^(javascript|vbscript):/i.test(address.replace(/[\p{Cc}\s]/gu, ""));
+class Counter {
+	scripts = 0;
+	external = 0;
+	media = 0;
+	frames = 0;
+	forms = 0;
 
-/** Finds addresses in CSS that a browser would load. */
-function countExternal(css: string): number {
-	const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
-	const urls = [...text.matchAll(/url\(\s*(["']?)(.*?)\1\s*\)/gi)].filter(
-		([, , address]) => !isInline(address ?? ""),
-	);
-	const imports = text.match(/@import\s+["']/gi) ?? [];
-	return urls.length + imports.length;
+	css(text: string): void {
+		this.external += findInCss(text).filter((a) => !isInline(a)).length;
+	}
+
+	describe(): string[] {
+		const entries: [number, string, string][] = [
+			[this.scripts, "script", "scripts"],
+			[this.external, "external resource", "external resources"],
+			[this.media, "video or sound", "videos or sounds"],
+			[this.frames, "embedded page", "embedded pages"],
+			[this.forms, "form address", "form addresses"],
+		];
+		return entries.flatMap(([count, one, many]) =>
+			count === 0 ? [] : [`${count} ${count === 1 ? one : many}`],
+		);
+	}
 }
 
-function describe(count: number, one: string, many: string): string[] {
-	return count === 0 ? [] : [`${count} ${count === 1 ? one : many}`];
+/** Removes elements that the isolation blocks as a whole. */
+function cleanElement(element: Element, counter: Counter): boolean {
+	const name = element.localName;
+	if (name === "script") counter.scripts += 1;
+	else if (element.matches(FRAMES)) counter.frames += 1;
+	else if (name === "link") {
+		const rel = element.getAttribute("rel") ?? "";
+		if (LOADING.test(rel) && element.matches("[href], [imagesrcset]"))
+			counter.external += 1;
+	} else if (name === "meta" && element.hasAttribute("http-equiv")) {
+		if (element.getAttribute("http-equiv")?.toLowerCase() === "refresh")
+			counter.external += 1;
+	} else if (
+		element instanceof SVGAnimationElement &&
+		/^(xlink:)?href$/i.test(element.getAttribute("attributeName")?.trim() ?? "")
+	) {
+		// It would give a link another address after this module has seen it.
+		const addresses = ["from", "to", "by", "values"].flatMap(
+			(attribute) => element.getAttribute(attribute)?.split(";") ?? [],
+		);
+		if (addresses.some(isScript)) counter.scripts += 1;
+	} else if (name !== "base") return false;
+	element.remove();
+	return true;
+}
+
+function cleanAttribute(
+	element: Element,
+	{ name, value }: Attr,
+	counter: Counter,
+): void {
+	const local = name.toLowerCase().replace(/^xlink:/, "");
+	const remove = () => element.removeAttribute(name);
+	if (/^on[a-z]+$/.test(local) && local in element) {
+		counter.scripts += 1;
+		remove();
+	} else if (local === "style" || PRESENTATION.test(local)) {
+		counter.css(value);
+	} else if (local === "ping" || local === "target") {
+		// Links without a target open a window, which the sandbox blocks.
+		remove();
+	} else if (local === "srcset") {
+		const external = findInSrcset(value).filter((a) => !isInline(a));
+		counter.external += external.length;
+		if (external.length > 0) remove();
+	} else if (/^(href|src|action|formaction|poster|background)$/.test(local)) {
+		if (isScript(value)) {
+			counter.scripts += 1;
+			remove();
+		} else if (local === "src" && element.matches(MEDIA)) {
+			// The policy does not even allow data addresses for them.
+			counter.media += 1;
+			remove();
+		} else if (local === "href" && element instanceof SVGAElement) {
+			// Links in SVG images ignore the default target in Chromium.
+			remove();
+		} else if (!isInline(value)) {
+			if (element.matches("a, area")) element.setAttribute(name, "#");
+			else {
+				if (local.endsWith("action")) counter.forms += 1;
+				else counter.external += 1;
+				remove();
+			}
+		}
+	}
+}
+
+/** Cleans everything in a document or a template. */
+function clean(root: ParentNode, counter: Counter): void {
+	for (const element of root.querySelectorAll("*")) {
+		// Its ancestor may have been removed in the meantime.
+		if (!root.contains(element) || cleanElement(element, counter)) continue;
+		if (element.localName === "style") counter.css(element.textContent ?? "");
+		// A template can become a shadow tree, which is as alive as the rest.
+		if (element instanceof HTMLTemplateElement) clean(element.content, counter);
+		for (const attribute of [...element.attributes])
+			cleanAttribute(element, attribute, counter);
+	}
 }
 
 export function prepare(html: string, css: string): Loaded {
 	// A parsed document runs no scripts and loads nothing.
 	const page = new DOMParser().parseFromString(html, "text/html");
-	let scripts = 0;
-	let external = countExternal(css);
-	let frames = 0;
-	let targets = 0;
+	const counter = new Counter();
+	counter.css(css);
+	clean(page, counter);
 
-	for (const element of page.querySelectorAll(SCRIPTS)) {
-		element.remove();
-		scripts += 1;
-	}
-	for (const element of page.querySelectorAll(FRAMES)) {
-		element.remove();
-		frames += 1;
-	}
-	for (const element of page.querySelectorAll("link, base, meta[http-equiv]")) {
-		if (element.matches("link[href], meta[http-equiv=refresh i]"))
-			external += 1;
-		element.remove();
-	}
-	for (const style of page.querySelectorAll("style"))
-		external += countExternal(style.textContent ?? "");
-
-	for (const element of page.querySelectorAll("*")) {
-		for (const { name, value } of [...element.attributes]) {
-			const local = name.toLowerCase().replace(/^xlink:/, "");
-			if (local.startsWith("on") || isScriptAddress(value)) {
-				element.removeAttribute(name);
-				scripts += 1;
-			} else if (local === "style") {
-				external += countExternal(value);
-			} else if (SOURCES.includes(local) && !isInline(value)) {
-				element.removeAttribute(name);
-				external += 1;
-			} else if (local === "ping" || local === "target") {
-				// Links without a target open a window, which the sandbox blocks.
-				element.removeAttribute(name);
-			} else if (local === "action" || local === "formaction") {
-				element.removeAttribute(name);
-				targets += 1;
-			} else if (local === "href" && element instanceof SVGAElement) {
-				// Links in SVG images ignore the default target in Chromium.
-				element.removeAttribute(name);
-			} else if (local === "href" && !isInline(value)) {
-				if (element.matches("a, area")) element.setAttribute(name, "#");
-				else {
-					element.removeAttribute(name);
-					external += 1;
-				}
-			}
-		}
-	}
-
+	const root = page.documentElement;
+	const rootStyle = root.style.cssText;
+	const lang = root.lang;
+	root.removeAttribute("style");
+	root.removeAttribute("lang");
 	// Further html and body tags add their attributes to the existing elements.
 	const tag = (element: Element) =>
 		(element.cloneNode(false) as Element).outerHTML.replace(/<\/\w+>$/, "");
@@ -105,13 +147,10 @@ export function prepare(html: string, css: string): Loaded {
 		(style) => style.outerHTML,
 	);
 	return {
-		html: `${tag(page.documentElement).replace(/<head>.*$/, "")}${tag(page.body)}${styles.join("")}${page.body.innerHTML}`,
+		html: `${tag(root)}${tag(page.body)}${styles.join("")}${page.body.innerHTML}`,
 		css,
-		blocked: [
-			...describe(scripts, "script", "scripts"),
-			...describe(external, "external resource", "external resources"),
-			...describe(frames, "embedded page", "embedded pages"),
-			...describe(targets, "form address", "form addresses"),
-		],
+		rootStyle,
+		lang,
+		blocked: counter.describe(),
 	};
 }

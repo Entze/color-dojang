@@ -31,7 +31,9 @@ test("a snippet is rendered with the sheet and the colors of the palette", async
 	);
 	const title = specimen(page).getByRole("heading", { name: "Hello" });
 	await expect(title).toHaveCSS("color", "rgb(200, 85, 61)");
-	await expect(news(page)).toContainText("Nothing had to be blocked.");
+	await expect(news(page)).toContainText(
+		"Nothing was found that had to be blocked.",
+	);
 	await page.getByRole("button", { name: "Edit accent" }).click();
 	await page.getByLabel("CSS color").fill("#123456");
 	await page.getByLabel("CSS color").press("Enter");
@@ -125,6 +127,101 @@ test("links of a loaded page do not fill the history", async ({ page }) => {
 	expect(await page.evaluate(() => history.length)).toBe(before);
 });
 
+for (const [html, css, told] of [
+	[
+		'<div><template shadowrootmode="open"><script>1</script><img src="https://a.example/x"><iframe src="https://a.example"></iframe></template></div>',
+		"",
+		"Blocked: 1 script, 1 external resource, 1 embedded page.",
+	],
+	[
+		"<p>x</p>",
+		'@import"https://a.example/a.css";',
+		"Blocked: 1 external resource.",
+	],
+	[
+		"<p>x</p>",
+		'p{background:image-set("https://a.example/a.png" 1x)}',
+		"Blocked: 1 external resource.",
+	],
+	[
+		"<p>x</p>",
+		"p{background:\\75 rl(https://a.example/a.png)}",
+		"Blocked: 1 external resource.",
+	],
+	[
+		'<svg><rect fill="url(https://a.example/s.svg#g)"/></svg>',
+		"",
+		"Blocked: 1 external resource.",
+	],
+	[
+		'<img srcset="data:image/gif;base64,AA== 1x, https://a.example/b 2x">',
+		"",
+		"Blocked: 1 external resource.",
+	],
+	[
+		'<link rel="preload" as="image" imagesrcset="https://a.example/b 1x">',
+		"",
+		"Blocked: 1 external resource.",
+	],
+	['<video src="data:video/mp4,x"></video>', "", "Blocked: 1 video or sound."],
+	[
+		'<svg><a><text>x</text><set attributeName="href" to="javascript:1"/></a></svg>',
+		"",
+		"Blocked: 1 script.",
+	],
+	[
+		'<link rel="canonical" href="https://a.example"><p title="JavaScript: the good parts" one="1" only-text="y">x</p><a href="https://a.example">y</a>',
+		'@namespace svg url(http://www.w3.org/2000/svg);p::before{content:"url(https://a.example)"}',
+		"Nothing was found that had to be blocked.",
+	],
+] as const)
+	test(`the message is right for ${html.slice(0, 40)} ${css.slice(0, 30)}`, async ({
+		page,
+	}) => {
+		await load(page, html, css);
+		await expect(news(page)).toContainText(told);
+	});
+
+test("harmless attributes and the root element are kept in every view", async ({
+	page,
+}) => {
+	await panel(page).getByRole("checkbox", { name: "Protan (red)" }).check();
+	await load(
+		page,
+		'<html lang="de" class="dark" style="--brand: rgb(1, 2, 3); font-size: 20px"><body><p title="JavaScript: the good parts">x</p></body></html>',
+		".dark p { color: var(--brand); font-size: 1rem }",
+	);
+	for (const vision of ["Normal", "Protan (red)"]) {
+		const frame = page.frameLocator(
+			`iframe[title="Specimen: Your own page, ${vision}"]:not([aria-hidden])`,
+		);
+		await expect(frame.getByTitle("JavaScript: the good parts")).toHaveCSS(
+			"color",
+			"rgb(1, 2, 3)",
+		);
+		await expect(frame.getByText("x")).toHaveCSS("font-size", "20px");
+		await expect(frame.locator("html")).toHaveAttribute("lang", "de");
+	}
+});
+
+test("a file in another encoding can be opened, and undo brings back the old text", async ({
+	page,
+}) => {
+	const area = panel(page).getByLabel("HTML", { exact: true });
+	await area.focus();
+	await page.keyboard.type("by hand");
+	await panel(page)
+		.getByLabel("Open a file for HTML")
+		.setInputFiles({
+			name: "a.html",
+			mimeType: "text/html",
+			buffer: Buffer.from('<meta charset="iso-8859-1"><p>Größe</p>', "latin1"),
+		});
+	await expect(specimen(page).getByText("Größe")).toBeVisible();
+	await area.press("ControlOrMeta+z");
+	await expect(area).toHaveValue("by hand");
+});
+
 const ATTACKS: Record<
 	string,
 	(server: string) => { html: string; css?: string }
@@ -134,6 +231,9 @@ const ATTACKS: Record<
 	}),
 	handler: (s) => ({
 		html: `<img src="data:," onerror='parent.postMessage("ran", "*"); new Image().src = "${s}/a"'>`,
+	}),
+	"shadow tree": (s) => ({
+		html: `<div><template shadowrootmode="open"><img src="${s}/a"></template></div>`,
 	}),
 	"svg handler": () => ({
 		html: `<svg onload='parent.postMessage("ran", "*")'></svg>`,

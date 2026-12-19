@@ -101,6 +101,22 @@ describe("buildDocument", () => {
 		expect(buildDocument({ html, css: "" }, new Map())).not.toMatch(/<link\b/i);
 	});
 
+	it("keeps the style and the language of the root element", () => {
+		const content = {
+			html: "",
+			css: "",
+			rootStyle: 'font-family: "a<b"',
+			lang: "de",
+		};
+		const html = buildDocument(content, new Map(), "protan");
+		expect(html).toContain(
+			'<html lang="de" style="font-family: &quot;a&lt;b&quot;;filter:url(',
+		);
+		expect(buildDocument({ html: "", css: "" }, new Map())).toContain(
+			'<html lang="en" style="">',
+		);
+	});
+
 	it("does not let the sheet leave its element", () => {
 		const css = "</style><script>alert(1)</script>";
 		const html = buildDocument({ html: "", css }, new Map());
