@@ -8,6 +8,8 @@ Open <https://entze.github.io/color-dojang/>. You can compose a palette from nam
 
 Trial your palette on example widgets and sites. color-dojang assigns the colors to roles such as background, text and accent by their names, and you can change that.
 
+Saved palettes stay in your browser. They are not sent to a server.
+
 ## Development
 
 You need [mise](https://mise.jdx.dev/). It installs every other tool.
