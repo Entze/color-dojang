@@ -8,6 +8,8 @@ Open <https://entze.github.io/color-dojang/>. You can compose a palette from nam
 
 Trial your palette on example widgets and sites. color-dojang assigns the colors to roles such as background, text and accent by their names, and you can change that.
 
+Export the palette as CSS custom properties, SCSS variables or JSON, with coordinates in any of the schemas above.
+
 To build a palette one color after another, constrain the next color by its contrast to the others. The color space then shows which colors are available.
 
 ## Development
