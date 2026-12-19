@@ -99,7 +99,7 @@ The `release` workflow runs on every push to `main`:
 7. Create a GitHub release.
 8. Deploy to GitHub Pages.
 
-Runs of the `release` workflow must not overlap.
+Runs of the `release` workflow must not overlap. If a run pushed the commit and the tag but failed before step 7, the next run first completes that release.
 
 You may also release by hand, using hk's `release` profile. A manual release must end in the same state as a release by the workflow.
 

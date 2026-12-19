@@ -9,8 +9,9 @@ export interface Result {
 const SOFT_LIMIT = 50;
 const HARD_LIMIT = 72;
 const SCISSORS = "# ------------------------ >8 ------------------------";
-/** Lines that cannot be wrapped: author attributions and single long words, such as URLs. */
-const UNWRAPPABLE = /^([A-Za-z-]+-by: .*|\s*([-*] |[A-Za-z-]+: )?\S+)$/i;
+/** Lines that cannot be wrapped: author attributions, references and single long words, such as URLs. */
+const UNWRAPPABLE =
+	/^([A-Za-z-]+-by: .*|refs: .*|\s*([-*] |[A-Za-z-]+: )?\S+)$/i;
 /** The headers that git and GitHub write for merge commits, which are exempt. */
 const MERGE =
 	/^Merge ((remote-tracking )?branch(es)? '|(tag|commit) '|pull request #\d+ from )/;

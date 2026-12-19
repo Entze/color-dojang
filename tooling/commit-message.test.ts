@@ -11,6 +11,7 @@ describe("checkCommitMessage", () => {
 		"Add a thing\n\nBecause it was missing.\n\nRefs: usc/0000\n",
 		"Add a thing (again)",
 		"Port the tool to C#",
+		`Add a thing\n\nRefs: ${"usc/0000, ".repeat(9)}adr/0000`,
 		`Merge pull request #1 from ${"x".repeat(80)}`,
 		`Add a thing\n\n- https://example.com/${"a".repeat(80)}`,
 		`Add a thing\n\nhttps://example.com/${"a".repeat(80)}`,
