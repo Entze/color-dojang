@@ -93,7 +93,18 @@ export function createNextColorPanel(store: Store): Panel {
 		box: el("input", { type: "checkbox", checked: true }),
 	}));
 	const others = el("div", { className: "choices" });
-	const boxes = new Map<string, HTMLInputElement>();
+	/** The choices for each palette by its key, because ids repeat between palettes. */
+	const choices = new Map<string, Map<string, HTMLInputElement>>();
+	const boxOf = (id: string): HTMLInputElement => {
+		const { key } = store.palette;
+		const boxes = choices.get(key) ?? new Map<string, HTMLInputElement>();
+		choices.set(key, boxes);
+		// The boxes of removed colors stay, because undo can bring the colors back.
+		const box =
+			boxes.get(id) ?? el("input", { type: "checkbox", checked: true });
+		boxes.set(id, box);
+		return box;
+	};
 	const difference = el("input", {
 		type: "number",
 		id: uniqueId("difference"),
@@ -104,7 +115,9 @@ export function createNextColorPanel(store: Store): Panel {
 	setText(difference, String(DEFAULT_THRESHOLD));
 	const separate = button("Add difference constraint", () => {
 		const minimum = difference.valueAsNumber;
-		const colors = [...boxes].flatMap(([id, box]) => (box.checked ? [id] : []));
+		const colors = store.palette.colors.flatMap(({ id }) =>
+			boxOf(id).checked ? [id] : [],
+		);
 		const chosen = visions.flatMap(({ vision, box }) =>
 			box.checked ? [vision] : [],
 		);
@@ -122,21 +135,13 @@ export function createNextColorPanel(store: Store): Panel {
 
 	/** Offers every color of the palette and keeps what the user chose. */
 	function renderOthers(): void {
-		const { colors } = store.palette;
-		const signature = JSON.stringify(colors.map(({ id, name }) => [id, name]));
+		const { colors, key } = store.palette;
+		const names = colors.map(({ id, name }) => [id, name]);
+		const signature = JSON.stringify([key, names]);
 		if (others.dataset["colors"] === signature) return;
 		others.dataset["colors"] = signature;
-		const known = new Map(boxes);
-		boxes.clear();
-		for (const { id } of colors)
-			boxes.set(
-				id,
-				known.get(id) ?? el("input", { type: "checkbox", checked: true }),
-			);
 		others.replaceChildren(
-			...colors.map(({ id, name }) =>
-				el("label", {}, boxes.get(id) ?? "", name),
-			),
+			...colors.map(({ id, name }) => el("label", {}, boxOf(id), name)),
 		);
 	}
 

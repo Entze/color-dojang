@@ -109,3 +109,20 @@ test("a constraint on several colors survives the removal of one", async ({
 	await page.getByRole("button", { name: "Undo" }).click();
 	await expect(panel(page).getByRole("listitem")).toHaveCount(0);
 });
+
+test("the choice of colors belongs to its palette and survives undo", async ({
+	page,
+}) => {
+	const accent = panel(page).getByRole("checkbox", { name: "accent" });
+	await accent.uncheck();
+	await page
+		.getByRole("button", { name: "Remove accent", exact: true })
+		.click();
+	await expect(accent).toHaveCount(0);
+	await page.getByRole("button", { name: "Undo" }).click();
+	await expect(accent).not.toBeChecked();
+	await page.getByRole("button", { name: "New palette" }).click();
+	await expect(accent).toBeChecked();
+	await page.getByRole("button", { name: "Undo" }).click();
+	await expect(accent).not.toBeChecked();
+});

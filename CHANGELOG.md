@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Constrain the next color to those that people with color vision deficiency can tell apart from the others.
+
 ## [0.8.0] - 2026-12-19
 
 ### Added
@@ -16,7 +20,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- Constrain the next color to those that people with color vision deficiency can tell apart from the others.
 - Constrain the next color by its contrast to colors of the palette, and pick it in the color space.
 
 ## [0.6.0] - 2026-12-19
