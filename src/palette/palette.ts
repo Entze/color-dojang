@@ -2,6 +2,7 @@
 
 /** The palette and the changes that a user can make to it. Palettes are never mutated. */
 import { fromCoordinates, type Hex, toCoordinates } from "../color/schema.ts";
+import type { Requirement } from "./requirements.ts";
 
 export interface PaletteColor {
 	/** Identifies the color within its palette, even if its name changes. */
@@ -13,6 +14,7 @@ export interface PaletteColor {
 export interface Palette {
 	readonly title: string;
 	readonly colors: readonly PaletteColor[];
+	readonly requirements: readonly Requirement[];
 }
 
 export const EXAMPLE: Palette = {
@@ -23,6 +25,10 @@ export const EXAMPLE: Palette = {
 		{ id: "c3", name: "primary", color: "#2f6f5e" },
 		{ id: "c4", name: "accent", color: "#c8553d" },
 		{ id: "c5", name: "highlight", color: "#e9b44c" },
+	],
+	requirements: [
+		{ pair: ["c2", "c1"], minimum: 7 },
+		{ pair: ["c3", "c1"], minimum: 4.5 },
 	],
 };
 
@@ -82,10 +88,12 @@ export function addColor(
 	return { palette: { ...palette, colors: [...palette.colors, added] }, id };
 }
 
+/** Removes a color along with everything that refers to it. */
 export function removeColor(palette: Palette, id: string): Palette {
 	return {
 		...palette,
 		colors: palette.colors.filter((color) => color.id !== id),
+		requirements: palette.requirements.filter(({ pair }) => !pair.includes(id)),
 	};
 }
 

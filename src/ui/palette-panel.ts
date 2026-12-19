@@ -9,7 +9,16 @@ import {
 	setTitle,
 } from "../palette/palette.ts";
 import type { Store } from "../palette/store.ts";
-import { el, isEdited, setText, uniqueId } from "./dom.ts";
+import {
+	button,
+	el,
+	focusedChild,
+	isEdited,
+	type Panel,
+	setInert,
+	setText,
+	uniqueId,
+} from "./dom.ts";
 
 interface Row {
 	readonly element: HTMLLIElement;
@@ -17,31 +26,8 @@ interface Row {
 	update(color: PaletteColor, index: number, count: number): void;
 }
 
-/** Creates a button. It does nothing while it is inert. */
-function button(label: string, action: () => void): HTMLButtonElement {
-	const element = el("button", { type: "button" }, label);
-	element.addEventListener("click", () => {
-		if (element.getAttribute("aria-disabled") !== "true") action();
-	});
-	return element;
-}
-
-/** Makes a button inert but leaves it focusable, so that the focus is not lost. */
-function setInert(element: HTMLButtonElement, inert: boolean): void {
-	element.setAttribute("aria-disabled", String(inert));
-}
-
-export interface PalettePanel {
-	readonly element: HTMLElement;
-	render(): void;
-	/** The position of the color whose controls have the focus, or -1. */
-	focusedIndex(): number;
-	/** Focuses the color at the position, or what comes closest to it. */
-	focus(index: number): void;
-}
-
 /** Shows the palette and lets the user compose it. */
-export function createPalettePanel(store: Store): PalettePanel {
+export function createPalettePanel(store: Store): Panel {
 	const rows = new Map<string, Row>();
 	const heading = el("h2", { id: uniqueId("palette") }, "Palette");
 	const title = el("input", { type: "text", id: uniqueId("title") });
@@ -188,10 +174,7 @@ export function createPalettePanel(store: Store): PalettePanel {
 	return {
 		element,
 		render,
-		focusedIndex: () =>
-			[...list.children].findIndex((row) =>
-				row.contains(document.activeElement),
-			),
+		focusedIndex: () => focusedChild(list),
 		focus(index) {
 			const { colors } = store.palette;
 			const color = index === -1 ? undefined : (colors[index] ?? colors.at(-1));

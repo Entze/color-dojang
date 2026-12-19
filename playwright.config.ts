@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { defineConfig, devices } from "@playwright/test";
 
-const url = "http://localhost:4173/color-dojang/";
+// Worktrees that test at the same time need different ports.
+const port = process.env["E2E_PORT"] ?? "4173";
+const url = `http://localhost:${port}/color-dojang/`;
 
 export default defineConfig({
 	testDir: "e2e",
@@ -14,7 +16,7 @@ export default defineConfig({
 		trace: "retain-on-failure",
 	},
 	webServer: {
-		command: "pnpm exec vite preview --port 4173 --strictPort",
+		command: `pnpm exec vite preview --port ${port} --strictPort`,
 		url,
 	},
 });
