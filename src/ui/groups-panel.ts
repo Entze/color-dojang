@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { simulate, VISIONS, type Vision } from "../color/metrics.ts";
+import { simulate, VISIONS } from "../color/metrics.ts";
 import {
 	addGroup,
 	changeGroup,
@@ -21,13 +21,7 @@ import {
 	setText,
 	uniqueId,
 } from "./dom.ts";
-
-const VISION_LABELS: Readonly<Record<Vision, string>> = {
-	normal: "Normal",
-	protan: "Protan (red)",
-	deutan: "Deutan (green)",
-	tritan: "Tritan (blue)",
-};
+import { VISION_LABELS } from "./visions.ts";
 
 interface View {
 	readonly element: HTMLElement;

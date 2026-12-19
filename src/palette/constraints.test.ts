@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from "vitest";
-import { contrast } from "../color/metrics.ts";
+import { contrast, difference, VISIONS } from "../color/metrics.ts";
 import {
 	type Cell,
 	COLUMNS,
@@ -10,6 +10,7 @@ import {
 	findChroma,
 	findNearest,
 	ROWS,
+	withoutMissing,
 } from "./constraints.ts";
 import { EXAMPLE, recolor } from "./palette.ts";
 
@@ -69,6 +70,37 @@ describe("createTest", () => {
 			if (expected) available += 1;
 		}
 		expect(available).toBeGreaterThan(0);
+	});
+
+	it("agrees with the differences that groups show, also combined", () => {
+		const constraint = { colors: ["c3", "c4"], visions: VISIONS, minimum: 20 };
+		const test = createTest(white, [constraint, minimum("c1", 3)]);
+		const references = white.colors.slice(2, 4).map(({ color }) => color);
+		let available = 0;
+		for (const cell of cellsAt(0.12)) {
+			const { color } = cell;
+			if (!color) continue;
+			const expected =
+				contrast(color, "#ffffff") >= 3 &&
+				references.every((reference) =>
+					VISIONS.every((vision) => difference(color, reference, vision) >= 20),
+				);
+			expect(test(cell)).toBe(expected);
+			if (expected) available += 1;
+		}
+		expect(available).toBeGreaterThan(0);
+	});
+
+	it("loses colors that were removed, and then its meaning", () => {
+		const constraint = { colors: ["c1", "gone"], visions: VISIONS, minimum: 5 };
+		expect(withoutMissing(white, constraint)).toEqual({
+			...constraint,
+			colors: ["c1"],
+		});
+		expect(
+			withoutMissing(white, { ...constraint, colors: ["gone"] }),
+		).toBeUndefined();
+		expect(withoutMissing(white, minimum("gone", 2))).toBeUndefined();
 	});
 
 	it("ignores constraints on colors that were removed", () => {

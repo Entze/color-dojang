@@ -84,6 +84,11 @@ describe("buildDocument", () => {
 		expect(buildDocument(content, new Map(), "deutan")).toContain("filter:url");
 	});
 
+	it("opens links in a new window, which the sandbox blocks", () => {
+		const html = buildDocument({ html: "", css: "" }, new Map());
+		expect(html.indexOf('<base target="_blank">')).toBeGreaterThan(0);
+	});
+
 	it("removes nested frames, which can hide link elements", () => {
 		const html = `<IFRAME srcdoc="&lt;link rel=preconnect href='//a.example'&gt;"></IFRAME>`;
 		expect(buildDocument({ html, css: "" }, new Map())).not.toMatch(
