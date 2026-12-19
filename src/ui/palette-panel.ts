@@ -9,26 +9,12 @@ import {
 	setTitle,
 } from "../palette/palette.ts";
 import type { Store } from "../palette/store.ts";
-import { el, isEdited, setText, uniqueId } from "./dom.ts";
+import { button, el, isEdited, setInert, setText, uniqueId } from "./dom.ts";
 
 interface Row {
 	readonly element: HTMLLIElement;
 	readonly select: HTMLButtonElement;
 	update(color: PaletteColor, index: number, count: number): void;
-}
-
-/** Creates a button. It does nothing while it is inert. */
-function button(label: string, action: () => void): HTMLButtonElement {
-	const element = el("button", { type: "button" }, label);
-	element.addEventListener("click", () => {
-		if (element.getAttribute("aria-disabled") !== "true") action();
-	});
-	return element;
-}
-
-/** Makes a button inert but leaves it focusable, so that the focus is not lost. */
-function setInert(element: HTMLButtonElement, inert: boolean): void {
-	element.setAttribute("aria-disabled", String(inert));
 }
 
 export interface PalettePanel {

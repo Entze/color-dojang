@@ -2,6 +2,7 @@
 import { EXAMPLE, recolor } from "./palette/palette.ts";
 import { Store } from "./palette/store.ts";
 import { createColorEditor } from "./ui/color-editor.ts";
+import { createContrastPanel } from "./ui/contrast-panel.ts";
 import { keepFocus } from "./ui/dom.ts";
 import { createPalettePanel } from "./ui/palette-panel.ts";
 
@@ -51,11 +52,14 @@ function render(): void {
 		() => {
 			renderEditor();
 			panel.render();
+			contrastPanel.render();
 		},
 		() => panel.focus(index),
 	);
 }
 
+const contrastPanel = createContrastPanel(store);
+
 store.subscribe(render);
-app.append(panel.element, editor.element);
+app.append(panel.element, editor.element, contrastPanel.element);
 render();

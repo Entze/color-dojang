@@ -43,3 +43,17 @@ export function keepFocus(update: () => void, fallback: () => void): void {
 	if (!focused.checkVisibility()) fallback();
 	else if (document.activeElement !== focused) focused.focus();
 }
+
+/** Creates a button. It does nothing while it is inert. */
+export function button(label: string, action: () => void): HTMLButtonElement {
+	const element = el("button", { type: "button" }, label);
+	element.addEventListener("click", () => {
+		if (element.getAttribute("aria-disabled") !== "true") action();
+	});
+	return element;
+}
+
+/** Makes a button inert but leaves it focusable, so that the focus is not lost. */
+export function setInert(element: HTMLButtonElement, inert: boolean): void {
+	element.setAttribute("aria-disabled", String(inert));
+}

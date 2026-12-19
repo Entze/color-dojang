@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- See the contrast between all colors of a palette and require a minimum contrast for pairs of colors.
+
 ## [0.2.0] - 2026-12-19
 
 ### Added
