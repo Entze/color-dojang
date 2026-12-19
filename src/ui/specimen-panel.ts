@@ -6,13 +6,12 @@ import {
 	buildDocument,
 	paletteProperties,
 	roleProperties,
-	simulationFilter,
 } from "../specimen/document.ts";
 import { ROLES, type Role, resolveRoles } from "../specimen/roles.ts";
 import { SPECIMENS, type Specimen } from "../specimen/specimens.ts";
 import { el, type Panel, uniqueId } from "./dom.ts";
 import { createLoadForm } from "./load-form.ts";
-import { createSpecimenFrame, FILTERS_FRAME } from "./specimen-frame.ts";
+import { createSpecimenFrame, simulationFor } from "./specimen-frame.ts";
 import { VISION_LABELS } from "./visions.ts";
 
 const KINDS = { widget: "Widgets", site: "Example sites" } as const;
@@ -59,11 +58,10 @@ export function createSpecimenPanel(store: Store): Panel {
 		const label = VISION_LABELS[vision];
 		const box = el("input", { type: "checkbox", checked: vision === "normal" });
 		box.addEventListener("change", renderFrames);
-		const frame = createSpecimenFrame(
-			FILTERS_FRAME && vision !== "normal" ? simulationFilter(vision) : "",
-		);
+		const simulation = simulationFor(vision);
+		const frame = createSpecimenFrame(simulation.frame);
 		const figure = el("figure", {}, el("figcaption", {}, label), frame.element);
-		return { vision, label, box, frame, figure };
+		return { simulation, label, box, frame, figure };
 	});
 	const none = el("p", {}, "Choose at least one kind of vision.");
 
@@ -78,16 +76,12 @@ export function createSpecimenPanel(store: Store): Panel {
 			...paletteProperties(palette),
 			...roleProperties(resolveRoles(palette, palette.roles)),
 		]);
-		for (const { vision, label, box, frame, figure } of views) {
+		for (const { simulation, label, box, frame, figure } of views) {
 			figure.hidden = !box.checked;
 			if (box.checked)
 				frame.show(
 					`Specimen: ${specimen.label}, ${label}`,
-					buildDocument(
-						specimen,
-						properties,
-						FILTERS_FRAME ? "normal" : vision,
-					),
+					buildDocument(specimen, properties, simulation.page),
 				);
 		}
 		none.hidden = views.some(({ box }) => box.checked);
