@@ -56,8 +56,6 @@ export function release(
 		a.map((part, i) => part - (b[i] ?? 0)).find((d) => d !== 0) ?? 0;
 	if (order <= 0)
 		throw new Error(`${version} is not newer than the release ${previous}`);
-	if (!hasEntries(unreleased(changelog)))
-		throw new Error("the [Unreleased] section has no entries");
 
 	const link =
 		previous === "0.0.0"
@@ -66,7 +64,8 @@ export function release(
 	const links = `[Unreleased]: ${repository}/compare/${version}...HEAD\n[${version}]: ${link}`;
 	const renamed = changelog.replace(
 		UNRELEASED,
-		() => `## [Unreleased]\n\n## [${version}] - ${date}\n`,
+		() =>
+			`## [Unreleased]\n\n## [${version}] - ${date}\n${hasEntries(unreleased(changelog)) ? "" : `\nNo notable changes since ${previous}.\n`}`,
 	);
 	return /^\[Unreleased\]: .*$/m.test(renamed)
 		? renamed.replace(/^\[Unreleased\]: .*$/m, () => links)
