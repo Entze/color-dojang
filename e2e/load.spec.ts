@@ -218,7 +218,9 @@ test("a file in another encoding can be opened, and undo brings back the old tex
 			buffer: Buffer.from('<meta charset="iso-8859-1"><p>Größe</p>', "latin1"),
 		});
 	await expect(specimen(page).getByText("Größe")).toBeVisible();
-	await area.press("ControlOrMeta+z");
+	// Not with the keyboard, because not every test browser knows the shortcut.
+	await area.focus();
+	await page.evaluate(() => document.execCommand("undo"));
 	await expect(area).toHaveValue("by hand");
 });
 
