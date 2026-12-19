@@ -38,7 +38,12 @@ const MOVES: Readonly<Record<string, readonly [number, number]>> = {
 
 /** Shows which colors are available for the next one, and adds it. */
 export function createNextColorPanel(store: Store): Panel {
-	let constraints: readonly ContrastConstraint[] = [];
+	/** The constraints of each palette by its key, because ids repeat between palettes. */
+	const byPalette = new Map<string, readonly ContrastConstraint[]>();
+	const own = () => byPalette.get(store.palette.key) ?? [];
+	const setOwn = (constraints: readonly ContrastConstraint[]) => {
+		byPalette.set(store.palette.key, constraints);
+	};
 	let chroma = 0.12;
 	let cursor = Math.floor(ROWS / 2) * COLUMNS;
 	let test: (cell: Cell) => boolean = () => true;
@@ -65,14 +70,14 @@ export function createNextColorPanel(store: Store): Panel {
 			news.textContent = "A ratio lies between 1 and 21.";
 			return;
 		}
-		constraints = [
-			...constraints,
+		setOwn([
+			...own(),
 			{
 				color: reference.value,
 				limit: limit.value as ContrastConstraint["limit"],
 				ratio: entered,
 			},
-		];
+		]);
 		setText(ratio, ratio.value);
 		render();
 		news.textContent = "The constraint was added.";
@@ -219,7 +224,7 @@ export function createNextColorPanel(store: Store): Panel {
 	function render(): void {
 		const { colors } = store.palette;
 		// The others stay, because undo can bring their colors back.
-		const active = constraints.filter(({ color }) =>
+		const active = own().filter(({ color }) =>
 			colors.some(({ id }) => id === color),
 		);
 		const chosen = reference.value;
@@ -235,7 +240,7 @@ export function createNextColorPanel(store: Store): Panel {
 				const text = `Contrast with ${name}: ${LIMITS[constraint.limit]} ${constraint.ratio}:1`;
 				const remove = button("Remove", () => {
 					const index = active.indexOf(constraint);
-					constraints = constraints.filter((other) => other !== constraint);
+					setOwn(own().filter((other) => other !== constraint));
 					render();
 					focus(index);
 					news.textContent = "The constraint was removed.";
@@ -246,7 +251,7 @@ export function createNextColorPanel(store: Store): Panel {
 		);
 		list.hidden = active.length === 0;
 		news.textContent = "";
-		test = createTest(store.palette, constraints);
+		test = createTest(store.palette, active);
 		draw();
 	}
 

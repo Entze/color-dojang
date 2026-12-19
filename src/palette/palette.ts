@@ -14,6 +14,8 @@ export interface PaletteColor {
 }
 
 export interface Palette {
+	/** Identifies the palette among the saved ones. Changes and undo keep it. */
+	readonly key: string;
 	readonly title: string;
 	readonly colors: readonly PaletteColor[];
 	readonly requirements: readonly Requirement[];
@@ -23,6 +25,7 @@ export interface Palette {
 }
 
 export const EXAMPLE: Palette = {
+	key: "example",
 	title: "My palette",
 	colors: [
 		{ id: "c1", name: "background", color: "#f7f5f0" },
@@ -46,6 +49,11 @@ export const EXAMPLE: Palette = {
 	],
 };
 
+/** A key that no other palette has, also in other browsers. */
+export function newKey(): string {
+	return crypto.randomUUID();
+}
+
 /**
  * Names are compared the way people read them: case, spacing, invisible
  * characters and the encoding of accents do not matter.
@@ -65,11 +73,11 @@ export function isNameEmpty(name: string): boolean {
 
 /** Whether another color of the palette already has the name. */
 export function isNameTaken(
-	palette: Palette,
+	{ colors }: Pick<Palette, "colors">,
 	name: string,
 	except?: string,
 ): boolean {
-	return palette.colors.some(
+	return colors.some(
 		(color) =>
 			color.id !== except && comparable(color.name) === comparable(name),
 	);
