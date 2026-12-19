@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Trial a palette on common widgets and example sites, and decide which color takes which role.
+
 ## [0.4.0] - 2026-12-19
 
 ### Added

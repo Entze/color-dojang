@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * Builds the document that a specimen is shown in. It is meant for an iframe
+ * with an empty `sandbox` attribute, which rules out scripts. The policy below
+ * rules out requests, except that `<link rel=preconnect>` ignores it. Link
+ * elements are therefore renamed, and so are iframes, whose `srcdoc` could hide
+ * one. Only the policy of the embedding page (`frame-src 'none'`) can stop
+ * links that are clicked. See adr/0005.
+ */
+import { CVD_MATRICES, type Vision } from "../color/metrics.ts";
+import type { Hex } from "../color/schema.ts";
+import type { Palette } from "../palette/palette.ts";
+import { type Role, readableOn } from "./roles.ts";
+
+const POLICY =
+	"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none'";
+
+/** The address of an SVG filter that simulates a vision, for the CSS property `filter`. */
+export function simulationFilter(vision: Exclude<Vision, "normal">): string {
+	const values = CVD_MATRICES[vision]
+		.map((row) => `${row.join(" ")} 0 0`)
+		.concat("0 0 0 1 0")
+		.join(" ");
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg"><filter id="f" x="0" y="0" width="1" height="1" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="${values}"/></filter></svg>`;
+	const encoded = encodeURIComponent(svg).replaceAll("'", "%27");
+	return `url('data:image/svg+xml,${encoded}#f')`;
+}
+
+/** The name of the custom property for a color, such as `--accent-2` for “Accent 2”. */
+export function propertyName(name: string): string {
+	const slug = name
+		.trim()
+		.toLowerCase()
+		.replace(/[^\p{L}\p{N}]+/gu, "-")
+		.replace(/^-|-$/g, "");
+	return `--${slug || "color"}`;
+}
+
+/** Custom properties for all colors. Names that lead to the same property get a number. */
+export function paletteProperties({ colors }: Palette): Map<string, Hex> {
+	const properties = new Map<string, Hex>();
+	for (const { name, color } of colors) {
+		const base = propertyName(name);
+		let property = base;
+		for (let i = 2; properties.has(property); i++) property = `${base}-${i}`;
+		properties.set(property, color);
+	}
+	return properties;
+}
+
+/** Custom properties for the roles and for text on top of them. */
+export function roleProperties(roles: Record<Role, Hex>): Map<string, Hex> {
+	const properties = new Map<string, Hex>();
+	for (const [role, color] of Object.entries(roles) as [Role, Hex][]) {
+		properties.set(`--role-${role}`, color);
+		properties.set(`--role-on-${role}`, readableOn(color, roles));
+	}
+	return properties;
+}
+
+export interface Content {
+	readonly html: string;
+	readonly css: string;
+}
+
+export function buildDocument(
+	{ html, css }: Content,
+	properties: ReadonlyMap<string, Hex>,
+	vision: Vision = "normal",
+): string {
+	const variables = [...properties]
+		.map(([name, value]) => `${name}:${value}`)
+		.join(";");
+	// On the root element, so that the filter covers the whole page. Inline and
+	// important, so that the style sheet cannot turn it off by accident.
+	// Chromium ignores such a filter on the iframe itself.
+	const filter =
+		vision === "normal"
+			? ""
+			: ` style="filter:${simulationFilter(vision)}!important"`;
+	// Otherwise the sheet could end the style element early.
+	const sheet = css.replace(/<\/(?=style)/gi, "<\\/");
+	const body = html.replace(/<(link|iframe)(?=[\s/>])/gi, "<removed-$1");
+	return `<!doctype html><html lang="en"${filter}><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${POLICY}"><meta http-equiv="x-dns-prefetch-control" content="off"><meta name="viewport" content="width=device-width"><style>:root{forced-color-adjust:none;${variables}}</style><style>${sheet}</style></head><body>${body}</body></html>`;
+}

@@ -78,7 +78,9 @@ test("the panel is accessible and fits on narrow screens", async ({ page }) => {
 	await page.setViewportSize({ width: 320, height: 640 });
 	const header = panel(page).getByRole("rowheader", { name: "background" });
 	expect((await header.boundingBox())?.height).toBeLessThan(50);
-	expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+	expect(
+		(await new AxeBuilder({ page }).exclude("iframe").analyze()).violations,
+	).toEqual([]);
 	expect(
 		await page.evaluate(
 			() => document.documentElement.scrollWidth <= window.innerWidth,

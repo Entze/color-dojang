@@ -6,6 +6,7 @@ import { createContrastPanel } from "./ui/contrast-panel.ts";
 import { keepFocus } from "./ui/dom.ts";
 import { createGroupsPanel } from "./ui/groups-panel.ts";
 import { createPalettePanel } from "./ui/palette-panel.ts";
+import { createSpecimenPanel } from "./ui/specimen-panel.ts";
 
 const app = document.querySelector("#app");
 if (!app) throw new Error("the page has no #app element");
@@ -18,6 +19,7 @@ const panels = [
 	palettePanel,
 	createContrastPanel(store),
 	createGroupsPanel(store),
+	createSpecimenPanel(store),
 ];
 const editor = createColorEditor("#2f6f5e", (color) => {
 	if (store.selected)

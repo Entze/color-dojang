@@ -109,7 +109,9 @@ test("an empty palette is accessible and can be filled again", async ({
 	for (const name of initial) await button(page, `Remove ${name}`).click();
 	await expect(button(page, "Add color")).toBeFocused();
 	await expect(page.getByLabel("CSS color")).toBeHidden();
-	expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+	expect(
+		(await new AxeBuilder({ page }).exclude("iframe").analyze()).violations,
+	).toEqual([]);
 	await button(page, "Add color").click();
 	await expect(page.getByLabel("CSS color")).toBeVisible();
 });

@@ -16,9 +16,26 @@ function git(...args: string[]): string | undefined {
 	}
 }
 
+/**
+ * Finds the commit where the branch left main. While main is being merged, HEAD
+ * is still the commit before the merge, so the merged commit counts as well.
+ */
+function findBase(): string | undefined {
+	return ["HEAD", "MERGE_HEAD"]
+		.filter((head) => git("rev-parse", "--quiet", "--verify", head))
+		.map((head) => git("merge-base", "origin/main", head)?.trim())
+		.reduce(
+			(older, newer) =>
+				older && newer && git("merge-base", older, newer)?.trim() === older
+					? newer
+					: older || newer,
+			undefined as string | undefined,
+		);
+}
+
 /** Reads minerva/ at the commit where the branch left main. */
 function readBase(): Map<string, string> | undefined {
-	const commit = git("merge-base", "origin/main", "HEAD")?.trim();
+	const commit = findBase();
 	if (!commit) return undefined;
 	const list = git("ls-tree", "-r", "--name-only", "-z", commit, "minerva/");
 	const files = (list ?? "").split("\0").filter((f) => f.endsWith(".md"));

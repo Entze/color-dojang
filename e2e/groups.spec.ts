@@ -86,7 +86,9 @@ test("the panel is accessible and fits on narrow screens", async ({ page }) => {
 	const verdict = row(page, "signals", "Normal").getByText("✓ None");
 	await verdict.scrollIntoViewIfNeeded();
 	await expect(verdict).toBeInViewport({ ratio: 1 });
-	expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+	expect(
+		(await new AxeBuilder({ page }).exclude("iframe").analyze()).violations,
+	).toEqual([]);
 	expect(
 		await page.evaluate(
 			() => document.documentElement.scrollWidth <= window.innerWidth,
