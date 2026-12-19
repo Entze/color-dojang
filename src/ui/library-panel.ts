@@ -8,7 +8,7 @@ import { button, el, focusedChild, type Panel, uniqueId } from "./dom.ts";
 const REFUSED =
 	"The browser did not save the palette. Its storage may be full or turned off.";
 const TOO_LARGE =
-	"The palette was not saved. It can have up to 500 colors, 100 groups and 1000 requirements.";
+	"The palette was not saved, because it is too large. It can have up to 200 colors, 100 groups and 1000 requirements, and a single group up to 100 colors.";
 
 const titleOf = ({ title }: Palette) => title.trim() || "Untitled";
 

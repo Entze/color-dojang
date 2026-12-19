@@ -17,9 +17,11 @@ import { isRatio, pairKey, type Requirement } from "./requirements.ts";
 
 const VERSION = 1;
 /** Limits that keep damaged or hostile data from freezing the application. */
-const MAX_COLORS = 500;
+const MAX_COLORS = 200;
 const MAX_GROUPS = 100;
 const MAX_REQUIREMENTS = 1000;
+/** All groups together. Every pair is compared for every kind of vision. */
+const MAX_PAIRS = 5000;
 
 type Data = Readonly<Record<string, unknown>>;
 
@@ -81,10 +83,14 @@ export function fromData(data: unknown, key: string): Palette | undefined {
 		Array.isArray(data[name]) ? (data[name] as unknown[]) : [];
 
 	const groups: Group[] = [];
+	let pairs = 0;
 	for (const item of list("groups").slice(0, MAX_GROUPS)) {
 		const group = readGroup(item);
-		if (group && !groups.some(({ id }) => id === group.id))
-			groups.push({ ...group, members: group.members.filter(exists) });
+		if (!group || groups.some(({ id }) => id === group.id)) continue;
+		const members = group.members.filter(exists);
+		pairs += (members.length * (members.length - 1)) / 2;
+		if (pairs > MAX_PAIRS) break;
+		groups.push({ ...group, members });
 	}
 	const assigned = isData(data["roles"]) ? data["roles"] : {};
 	const roles = Object.fromEntries(
@@ -125,6 +131,8 @@ export function isReadable(palette: Palette): boolean {
 
 /** Whether two palettes have the same content, regardless of the order of fields. */
 export function isSamePalette(a: Palette, b: Palette): boolean {
+	// Whatever lies beyond the limits would not take part in the comparison.
+	if (!isReadable(a) || !isReadable(b)) return false;
 	const normalize = (palette: Palette) =>
 		JSON.stringify(fromData(toData(palette), ""));
 	return normalize(a) === normalize(b);

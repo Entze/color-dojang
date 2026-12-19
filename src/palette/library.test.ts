@@ -32,7 +32,7 @@ describe("fromData", () => {
 		["null", () => null],
 		["another version", () => ({ ...copy(), version: 2 })],
 		["no colors", () => ({ ...copy(), colors: undefined })],
-		["too many colors", () => ({ ...copy(), colors: Array(501).fill({}) })],
+		["too many colors", () => ({ ...copy(), colors: Array(201).fill({}) })],
 		[
 			"a wrong color",
 			() => ({
@@ -88,7 +88,43 @@ describe("fromData", () => {
 	});
 });
 
+describe("limits", () => {
+	it("keep the number of pairs in all groups small", () => {
+		const colors = Array.from({ length: 200 }, (_, i) => ({
+			id: `c${i}`,
+			name: `color ${i}`,
+			color: "#000000",
+		}));
+		const members = colors.map(({ id }) => id);
+		const group = (id: string, count: number) => ({
+			id,
+			name: id,
+			members: members.slice(0, count),
+			threshold: 5,
+		});
+		const read = (groups: unknown[]) =>
+			fromData({ ...copy(), colors, groups }, "k")?.groups.map(({ id }) => id);
+		expect(read([group("g1", 100)])).toEqual(["g1"]);
+		expect(read([group("g1", 200)])).toEqual([]);
+		expect(read([group("g1", 70), group("g2", 70), group("g3", 70)])).toEqual([
+			"g1",
+			"g2",
+		]);
+	});
+});
+
 describe("isSamePalette", () => {
+	it("is false if a part lies beyond the limits", () => {
+		const group = { id: "g1", name: "a", members: [], threshold: 5 };
+		const groups = Array.from({ length: 101 }, (_, i) => ({
+			...group,
+			id: `g${i}`,
+		}));
+		const saved = { ...EXAMPLE, groups: groups.slice(0, 100) };
+		expect(isSamePalette(saved, saved)).toBe(true);
+		expect(isSamePalette(saved, { ...EXAMPLE, groups })).toBe(false);
+	});
+
 	it("ignores the key and the order of fields, but not the content", () => {
 		const { title, ...rest } = EXAMPLE;
 		const groups = EXAMPLE.groups.map(({ id, ...group }) => ({ ...group, id }));
@@ -116,7 +152,7 @@ describe("Library", () => {
 	it("does not replace a palette by one that cannot be read", () => {
 		const storage = memory();
 		const library = new Library(() => storage);
-		const colors = Array.from({ length: 501 }, (_, i) => ({
+		const colors = Array.from({ length: 201 }, (_, i) => ({
 			id: `c${i}`,
 			name: `color ${i}`,
 			color: "#000000" as const,
@@ -125,7 +161,7 @@ describe("Library", () => {
 		expect(() => library.save({ ...EXAMPLE, colors, key: "a" })).toThrow(
 			TooLargeError,
 		);
-		expect(library.find("a")?.palette.colors).toHaveLength(500);
+		expect(library.find("a")?.palette.colors).toHaveLength(200);
 	});
 
 	it("skips entries that it cannot read", () => {
