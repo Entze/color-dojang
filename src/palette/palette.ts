@@ -3,6 +3,7 @@
 /** The palette and the changes that a user can make to it. Palettes are never mutated. */
 import { fromCoordinates, type Hex, toCoordinates } from "../color/schema.ts";
 import type { Role, Roles } from "../specimen/roles.ts";
+import type { Group } from "./groups.ts";
 import type { Requirement } from "./requirements.ts";
 
 export interface PaletteColor {
@@ -18,6 +19,7 @@ export interface Palette {
 	readonly requirements: readonly Requirement[];
 	/** The ids of the colors that the user assigned to roles. */
 	readonly roles: Roles;
+	readonly groups: readonly Group[];
 }
 
 export const EXAMPLE: Palette = {
@@ -34,6 +36,14 @@ export const EXAMPLE: Palette = {
 		{ pair: ["c3", "c1"], minimum: 4.5 },
 	],
 	roles: {},
+	groups: [
+		{
+			id: "g1",
+			name: "signals",
+			members: ["c3", "c4", "c5"],
+			threshold: 10,
+		},
+	],
 };
 
 /**
@@ -100,6 +110,11 @@ export function removeColor(palette: Palette, id: string): Palette {
 		requirements: palette.requirements.filter(({ pair }) => !pair.includes(id)),
 		roles: Object.fromEntries(
 			Object.entries(palette.roles).filter(([, color]) => color !== id),
+		),
+		groups: palette.groups.map((group) =>
+			group.members.includes(id)
+				? { ...group, members: group.members.filter((m) => m !== id) }
+				: group,
 		),
 	};
 }

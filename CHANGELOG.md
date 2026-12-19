@@ -10,6 +10,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Trial a palette on common widgets and example sites, and decide which color takes which role.
 
+## [0.4.0] - 2026-12-19
+
+### Added
+
+- Put colors into groups and find out which of them overlap for people with color vision deficiency.
+
 ## [0.3.0] - 2026-12-19
 
 ### Added
@@ -28,7 +34,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Select colors by their OKLCH, HWB, HSL, HSV or RGB coordinates or in CSS notation.
 
-[Unreleased]: https://github.com/Entze/color-dojang/compare/0.3.0...HEAD
+[Unreleased]: https://github.com/Entze/color-dojang/compare/0.4.0...HEAD
+[0.4.0]: https://github.com/Entze/color-dojang/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/Entze/color-dojang/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/Entze/color-dojang/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/Entze/color-dojang/releases/tag/0.1.0
