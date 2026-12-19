@@ -10,6 +10,7 @@ import {
 	removeGroup,
 	toggleMember,
 } from "../palette/groups.ts";
+import { isNameEmpty } from "../palette/palette.ts";
 import type { Store } from "../palette/store.ts";
 import {
 	button,
@@ -68,8 +69,9 @@ export function createGroupsPanel(store: Store): Panel {
 		name.autocomplete = "off";
 		name.addEventListener("change", () => {
 			const entered = name.value.trim();
-			news.textContent = entered ? "" : "A group needs a name.";
-			if (entered)
+			const empty = isNameEmpty(entered);
+			news.textContent = empty ? "A group needs a name." : "";
+			if (!empty)
 				store.change(changeGroup(store.palette, id, { name: entered }));
 			setText(name, nameOf());
 		});
@@ -98,22 +100,8 @@ export function createGroupsPanel(store: Store): Panel {
 		const choices = el("div", { className: "choices" });
 		const members = el("fieldset", {}, el("legend", {}, "Colors"), choices);
 		const body = el("tbody");
-		const table = el(
-			"table",
-			{},
-			el(
-				"thead",
-				{},
-				el(
-					"tr",
-					{},
-					...["Vision", "Overlaps", "Colors"].map((text) =>
-						el("th", { scope: "col" }, text),
-					),
-				),
-			),
-			body,
-		);
+		const head = el("tr");
+		const table = el("table", {}, el("thead", {}, head), body);
 		const scroll = el("div", { className: "scroll", tabIndex: 0 }, table);
 		scroll.setAttribute("role", "region");
 		const remove = button("Remove group", () => {
@@ -151,6 +139,11 @@ export function createGroupsPanel(store: Store): Panel {
 
 		function renderTable(group: Group): void {
 			const colors = membersOf(store.palette, group);
+			head.replaceChildren(
+				...["Vision", "Overlaps", ...colors.map(({ name }) => name)].map(
+					(text) => el("th", { scope: "col" }, text),
+				),
+			);
 			body.replaceChildren(
 				...VISIONS.map((vision) => {
 					const overlaps = findOverlaps(store.palette, group, vision);
@@ -169,19 +162,11 @@ export function createGroupsPanel(store: Store): Panel {
 						{},
 						el("th", { scope: "row" }, VISION_LABELS[vision]),
 						el("td", { className: "overlaps" }, verdict),
-						el(
-							"td",
-							{},
-							el(
-								"div",
-								{ className: "simulated" },
-								...colors.map(({ color, name: text }) => {
-									const chip = el("span", { className: "chip", title: text });
-									chip.style.backgroundColor = simulate(color, vision);
-									return chip;
-								}),
-							),
-						),
+						...colors.map(({ color }) => {
+							const chip = el("span", { className: "chip" });
+							chip.style.backgroundColor = simulate(color, vision);
+							return el("td", {}, chip);
+						}),
 					);
 				}),
 			);
@@ -203,9 +188,10 @@ export function createGroupsPanel(store: Store): Panel {
 				el("label", { htmlFor: threshold.id }, "Minimum difference"),
 				threshold,
 			),
+			// Above everything that can grow, so that a click on it does not miss.
+			el("div", { className: "actions" }, remove),
 			members,
 			scroll,
-			remove,
 		);
 		element.setAttribute("aria-labelledby", title.id);
 		return {
@@ -266,7 +252,9 @@ export function createGroupsPanel(store: Store): Panel {
 		render,
 		focusedIndex: () => focusedChild(list),
 		focus(index) {
-			const buttons = [...views.values()].map(({ remove }) => remove);
+			const buttons = store.palette.groups.flatMap(
+				({ id }) => views.get(id)?.remove ?? [],
+			);
 			(index === -1 ? add : (buttons[index] ?? buttons.at(-1) ?? add)).focus();
 		},
 	};

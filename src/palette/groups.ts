@@ -25,12 +25,18 @@ export function isThreshold(value: number): boolean {
 	return value >= 0 && value <= 100;
 }
 
+function unusedName(palette: Palette): string {
+	for (let i = palette.groups.length + 1; ; i++)
+		if (!palette.groups.some(({ name }) => name === `group ${i}`))
+			return `group ${i}`;
+}
+
 export function addGroup(palette: Palette): { palette: Palette; id: string } {
 	const numbers = palette.groups.map(({ id }) => Number(id.slice(1)));
 	const id = `g${Math.max(0, ...numbers) + 1}`;
 	const group: Group = {
 		id,
-		name: `group ${palette.groups.length + 1}`,
+		name: unusedName(palette),
 		members: [],
 		threshold: DEFAULT_THRESHOLD,
 	};

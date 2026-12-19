@@ -7,6 +7,7 @@ import {
 	findOverlaps,
 	type Group,
 	isThreshold,
+	removeGroup,
 	toggleMember,
 } from "./groups.ts";
 import { EXAMPLE, type Palette, recolor, removeColor } from "./palette.ts";
@@ -43,6 +44,13 @@ describe("groups", () => {
 		const found = findOverlaps(EXAMPLE, all, "protan").map((o) => o.difference);
 		expect(found.length).toBeGreaterThan(3);
 		expect(found).toEqual([...found].sort((a, b) => a - b));
+	});
+
+	it("gives added groups unused names", () => {
+		let palette: Palette = { ...EXAMPLE, groups: [] };
+		for (let i = 0; i < 3; i++) palette = addGroup(palette).palette;
+		palette = addGroup(removeGroup(palette, "g2")).palette;
+		expect(new Set(palette.groups.map(({ name }) => name)).size).toBe(3);
 	});
 
 	it("lets a color belong to several groups", () => {

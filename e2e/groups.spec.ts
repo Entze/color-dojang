@@ -93,3 +93,32 @@ test("the panel is accessible and fits on narrow screens", async ({ page }) => {
 		),
 	).toBe(true);
 });
+
+test("a click on remove counts while a number is being edited", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 320, height: 900 });
+	await group(page, "signals").getByLabel("Minimum difference").fill("100");
+	const remove = page.getByRole("button", { name: "Remove group signals" });
+	// The mouse only reaches what is visible, unlike click(), which scrolls.
+	await remove.scrollIntoViewIfNeeded();
+	const box = await remove.boundingBox();
+	if (!box) throw new Error("the button is not visible");
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+	await page.mouse.down();
+	await page.mouse.up();
+	await expect(page.getByText("There are no groups yet.")).toBeVisible();
+});
+
+test("removing a group focuses its neighbor, also after an undo", async ({
+	page,
+}) => {
+	for (let i = 0; i < 2; i++)
+		await page.getByRole("button", { name: "Add group" }).click();
+	const remove = (name: string) =>
+		page.getByRole("button", { name: `Remove group ${name}`, exact: true });
+	await remove("signals").click();
+	await page.keyboard.press("Control+z");
+	await remove("group 2").press("Enter");
+	await expect(remove("group 3")).toBeFocused();
+});

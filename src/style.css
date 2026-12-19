@@ -348,15 +348,13 @@ input[type="checkbox"] {
 	accent-color: var(--text);
 }
 
-.simulated {
-	display: flex;
+.group th {
+	min-width: 5rem;
 }
 
-.simulated .chip {
-	flex: none;
-	width: 3rem;
+.group td .chip {
+	min-width: 3rem;
 	height: 2rem;
-	border-radius: 0;
 }
 
 .overlaps {
