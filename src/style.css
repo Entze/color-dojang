@@ -84,6 +84,10 @@ a {
 	grid-template-columns: 10rem 1fr 6rem;
 }
 
+.field[hidden] {
+	display: none;
+}
+
 @media (max-width: 30rem) {
 	.field,
 	.coordinate {
@@ -492,6 +496,22 @@ canvas {
 	flex: 1;
 	height: 1.75rem;
 	border-radius: 0;
+}
+
+.notice {
+	grid-column: 1 / -1;
+	margin: 0;
+	padding: 0.75rem 1.25rem;
+	border: 2px solid var(--line);
+	border-radius: 0.75rem;
+	background: var(--panel);
+}
+
+/* Not hidden, so that screen readers know it before it has a text. */
+.notice:empty {
+	position: absolute;
+	padding: 0;
+	border: 0;
 }
 
 summary {
