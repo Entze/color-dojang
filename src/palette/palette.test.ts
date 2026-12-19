@@ -18,9 +18,11 @@ describe("palette", () => {
 	it("gives added colors unused ids and names", () => {
 		let palette = EXAMPLE;
 		for (let i = 0; i < 5; i++) palette = addColor(palette).palette;
-		palette = removeColor(palette, "c7");
+		const removed = palette.colors[6]?.id ?? "";
+		palette = removeColor(palette, removed);
 		palette = addColor(palette).palette;
 		expect(new Set(palette.colors.map(({ id }) => id)).size).toBe(10);
+		expect(palette.colors.some(({ id }) => id === removed)).toBe(false);
 		expect(new Set(names(palette)).size).toBe(10);
 	});
 
