@@ -54,11 +54,13 @@ export function createLoadForm(onLoad: (loaded: Loaded) => void): {
 				news.textContent = `${chosen.name} cannot be read.`;
 				return;
 			}
-			if (area.value.trim() !== "" && area.value !== text) {
-				previous = area.value;
+			const replaced = area.value;
+			area.value = text;
+			// Compared afterwards, because the field changes the ends of lines.
+			if (replaced.trim() !== "" && replaced !== area.value) {
+				previous = replaced;
 				back.hidden = false;
 			}
-			area.value = text;
 			load();
 		});
 		return {

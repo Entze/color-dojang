@@ -305,6 +305,15 @@ test("the text that a file replaced can be brought back", async ({ page }) => {
 	// The text that was replaced by that is not lost either.
 	await back.click();
 	await expect(area).toHaveValue("<p>Second file</p>");
+	// Opening an unchanged file again replaces nothing.
+	await area.fill("<p>By hand</p>");
+	for (const _ of [1, 2]) {
+		await open("<p>Third</p>\r\n<p>file</p>");
+		await expect(area).toHaveValue("<p>Third</p>\n<p>file</p>");
+		await expect(news(page)).toContainText("The specimen is shown below.");
+	}
+	await back.click();
+	await expect(area).toHaveValue("<p>By hand</p>");
 });
 
 test("names of elements do not get in the way", async ({ page }) => {
