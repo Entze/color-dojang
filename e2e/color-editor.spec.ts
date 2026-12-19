@@ -19,7 +19,9 @@ test("every schema has a slider and a number for each coordinate", async ({
 }) => {
 	for (const [schema, names] of Object.entries(SCHEMAS)) {
 		await page.getByLabel("Coordinate schema").selectOption(schema);
-		await expect(page.getByRole("slider")).toHaveCount(3);
+		await expect(page.locator(".coordinates").getByRole("slider")).toHaveCount(
+			3,
+		);
 		for (const name of names) {
 			await expect(
 				page.getByRole("slider", { name: `${name} slider` }),

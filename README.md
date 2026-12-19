@@ -10,6 +10,8 @@ Trial your palette on example widgets and sites. color-dojang assigns the colors
 
 Export the palette as CSS custom properties, SCSS variables or JSON, with coordinates in any of the schemas above.
 
+To build a palette one color after another, constrain the next color by its contrast to the others. The color space then shows which colors are available.
+
 ## Development
 
 You need [mise](https://mise.jdx.dev/). It installs every other tool.

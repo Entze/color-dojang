@@ -6,6 +6,7 @@ import { createContrastPanel } from "./ui/contrast-panel.ts";
 import { keepFocus } from "./ui/dom.ts";
 import { createExportPanel } from "./ui/export-panel.ts";
 import { createGroupsPanel } from "./ui/groups-panel.ts";
+import { createNextColorPanel } from "./ui/next-color-panel.ts";
 import { createPalettePanel } from "./ui/palette-panel.ts";
 import { createSpecimenPanel } from "./ui/specimen-panel.ts";
 
@@ -21,6 +22,7 @@ const panels = [
 	createContrastPanel(store),
 	createGroupsPanel(store),
 	createSpecimenPanel(store),
+	createNextColorPanel(store),
 	createExportPanel(store),
 ];
 const editor = createColorEditor("#2f6f5e", (color) => {
