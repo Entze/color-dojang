@@ -129,22 +129,24 @@ test("text stays readable when the background is removed", async ({ page }) => {
 	await expect(body).toHaveCSS("color", "rgb(31, 42, 46)");
 });
 
-test("the focus stays in the specimen when a link is activated", async ({
+test("activated links change neither the history, the focus nor the specimen", async ({
 	page,
-	browserName,
+	context,
 }) => {
 	await page.locator(".stage").first().scrollIntoViewIfNeeded();
+	const before = await page.evaluate(() => history.length);
 	const link = specimen(page).getByRole("link", { name: "Products" });
+	for (let i = 0; i < 3; i++) await link.click();
 	await link.focus();
-	await page.evaluate(() => {
-		document.querySelector("iframe")?.setAttribute("data-old", "");
-	});
 	await page.keyboard.press("Enter");
-	// Firefox leaves the frame as it is, the others load an empty page into it.
-	if (browserName !== "firefox")
-		await expect(page.locator("iframe[data-old]")).toHaveCount(0);
+	// A color that arrives in the specimen proves that the clicks are over.
+	await page.getByLabel("CSS color").fill("#123456");
+	await link.focus();
+	await page.keyboard.press("Enter");
 	await expect(page.locator("iframe:not([aria-hidden])")).toBeFocused();
 	await expect(specimen(page).getByText("Set sail this summer")).toBeVisible();
+	expect(await page.evaluate(() => history.length)).toBe(before);
+	expect(context.pages()).toHaveLength(1);
 });
 
 test("no specimen is wider than a narrow frame", async ({ page }) => {
