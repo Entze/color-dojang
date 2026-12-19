@@ -14,6 +14,8 @@ To build a palette one color after another, constrain the next color by its cont
 
 Saved palettes stay in your browser. They are not sent to a server.
 
+You can also load your own HTML snippet and CSS sheet. They are shown without running scripts and without loading anything from other servers, and the sheet can use the colors of the palette as custom properties such as `var(--accent)`.
+
 ## Development
 
 You need [mise](https://mise.jdx.dev/). It installs every other tool.

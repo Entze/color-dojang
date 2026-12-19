@@ -493,3 +493,19 @@ canvas {
 	height: 1.75rem;
 	border-radius: 0;
 }
+
+summary {
+	padding-block: 0.5rem;
+	cursor: pointer;
+}
+
+.sources {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+	gap: 1rem;
+}
+
+input[type="file"] {
+	display: block;
+	max-width: 100%;
+}

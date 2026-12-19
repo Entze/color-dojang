@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Load an HTML snippet and a CSS sheet as a specimen. Scripts never run, and nothing is loaded from other servers.
+
 ## [0.9.1] - 2026-12-19
 
 ### Fixed
