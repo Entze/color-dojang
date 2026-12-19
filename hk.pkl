@@ -8,16 +8,28 @@ exclude = List("pnpm-lock.yaml", "mise.lock", "LICENSE.txt")
 steps {
   // hk has no builtin for arbitre yet. It is the successor of jactionlint, with the same options.
   ["arbitre"] = (Builtins.jactionlint) {
+    glob = List(".github/workflows/*.y*ml", "**/action.y*ml", ".github/dependabot.y*ml")
     check {
-      command { argv = List("arbitre", "--format", "gcc", "{{files}}") }
+      command { argv = List("arbitre", "--strict-exit", "--format", "gcc", "{{files}}") }
     }
     check_diff {
       command {
-        argv = List("hk", "util", "sarif-diff", "--", "arbitre", "--format", "sarif", "{{files}}")
+        argv =
+          List(
+            "hk",
+            "util",
+            "sarif-diff",
+            "--",
+            "arbitre",
+            "--strict-exit",
+            "--format",
+            "sarif",
+            "{{files}}",
+          )
       }
     }
     fix {
-      command { argv = List("arbitre", "--fix", "{{files}}") }
+      command { argv = List("arbitre", "--strict-exit", "--fix", "{{files}}") }
     }
   }
   ["biome"] = (Builtins.biome) {
@@ -26,7 +38,17 @@ steps {
   ["check-merge-conflict"] = Builtins.check_merge_conflict
   ["detect-private-key"] = Builtins.detect_private_key
   ["license-headers"] {
-    glob = List("**/*.ts", "**/*.js", "**/*.css", "**/*.html", "**/*.pkl", "**/*.yml", "mise.toml")
+    glob =
+      List(
+        "**/*.ts",
+        "**/*.js",
+        "**/*.css",
+        "**/*.html",
+        "**/*.pkl",
+        "**/*.yml",
+        "**/*.yaml",
+        "*.toml",
+      )
     exclude = List("pnpm-lock.yaml", "pnpm-workspace.yaml")
     check = "mise run license-headers {{files}}"
   }
