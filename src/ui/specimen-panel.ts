@@ -9,6 +9,7 @@ import {
 import { ROLES, type Role, resolveRoles } from "../specimen/roles.ts";
 import { SPECIMENS } from "../specimen/specimens.ts";
 import { el, type Panel, uniqueId } from "./dom.ts";
+import { createSpecimenFrame } from "./specimen-frame.ts";
 
 const KINDS = { widget: "Widgets", site: "Example sites" } as const;
 
@@ -41,29 +42,11 @@ export function createSpecimenPanel(store: Store): Panel {
 		);
 	}
 
-	const frame = el("iframe");
-	// Empty on purpose: every permission is denied. See adr/0005.
-	frame.setAttribute("sandbox", "");
-	let shown = "";
-	let loading = false;
-
-	function load(html: string): void {
-		shown = html;
-		loading = true;
-		frame.srcdoc = html;
-	}
-
-	// A click on a link leads to an empty page, because the policy of the
-	// application blocks it. Show the specimen again.
-	frame.addEventListener("load", () => {
-		if (loading) loading = false;
-		else load(shown);
-	});
+	const frame = createSpecimenFrame();
 
 	function renderFrame(): void {
 		const specimen = SPECIMENS.find(({ id }) => id === choice.value);
 		if (!specimen) return;
-		frame.title = `Specimen: ${specimen.label}`;
 		const { palette } = store;
 		const html = buildDocument(
 			specimen,
@@ -72,8 +55,7 @@ export function createSpecimenPanel(store: Store): Panel {
 				...roleProperties(resolveRoles(palette, palette.roles)),
 			]),
 		);
-		// Loading the document again would scroll it back to the top.
-		if (html !== shown) load(html);
+		frame.show(`Specimen: ${specimen.label}`, html);
 	}
 
 	function renderRoles(): void {
@@ -107,10 +89,10 @@ export function createSpecimenPanel(store: Store): Panel {
 		el(
 			"p",
 			{},
-			"Automatic picks the color that is named like the role, or else one by its position.",
+			"Automatic picks the color that is named like the role, or else one that has no role yet. If none is left, text and background become black or white.",
 		),
 		roles,
-		frame,
+		frame.element,
 	);
 	element.setAttribute("aria-labelledby", heading.id);
 	return {

@@ -4,7 +4,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 const panel = (page: Page) =>
 	page.getByRole("region", { name: "Trial", exact: true });
-const specimen = (page: Page) => page.frameLocator("iframe");
+const specimen = (page: Page) => page.frameLocator("iframe:not([aria-hidden])");
 
 test.beforeEach(async ({ page }) => {
 	await page.goto("./");
@@ -80,4 +80,51 @@ test("the page has no policy violations, is accessible and fits narrow screens",
 		),
 	).toBe(true);
 	expect(problems).toEqual([]);
+});
+
+test("changes of the palette do not fill the history of the browser", async ({
+	page,
+}) => {
+	const before = await page.evaluate(() => history.length);
+	const css = page.getByLabel("CSS color");
+	for (const color of ["#111111", "#222222", "#123456"]) {
+		await css.fill(color);
+		await css.press("Enter");
+	}
+	await expect(specimen(page).getByRole("navigation")).toHaveCSS(
+		"background-color",
+		"rgb(18, 52, 86)",
+	);
+	expect(await page.evaluate(() => history.length)).toBe(before);
+});
+
+test("rapid clicks on a link do not leave the specimen empty", async ({
+	page,
+}) => {
+	const link = specimen(page).getByRole("link", { name: "Products" });
+	// Browsers pause an isolated frame while it is off screen.
+	await page.locator(".stage").scrollIntoViewIfNeeded();
+	await link.scrollIntoViewIfNeeded();
+	const box = await link.boundingBox();
+	if (!box) throw new Error("the link is not visible");
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+	for (let round = 0; round < 5; round++) {
+		for (let i = 0; i < 4; i++) {
+			await page.mouse.down();
+			await page.mouse.up();
+			await page.waitForTimeout(5);
+		}
+		await expect(
+			specimen(page).getByText("Set sail this summer"),
+		).toBeVisible();
+	}
+});
+
+test("text stays readable when the background is removed", async ({ page }) => {
+	await page
+		.getByRole("button", { name: "Remove background", exact: true })
+		.click();
+	const body = specimen(page).locator("body");
+	await expect(body).toHaveCSS("background-color", "rgb(255, 255, 255)");
+	await expect(body).toHaveCSS("color", "rgb(31, 42, 46)");
 });

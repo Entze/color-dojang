@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from "vitest";
-import { addColor, EXAMPLE, type Palette } from "../palette/palette.ts";
+import { EXAMPLE, type Palette } from "../palette/palette.ts";
 import {
 	buildDocument,
 	paletteProperties,
@@ -20,9 +20,28 @@ describe("roles", () => {
 		const roles = resolveRoles(EXAMPLE, { primary: "c4" });
 		expect(roles.primary).toBe("#c8553d");
 		expect(roles.text).toBe("#1f2a2e");
-		expect(resolveRoles({ ...EXAMPLE, colors: [] }).text).toBe("#000000");
-		const { palette } = addColor({ ...EXAMPLE, colors: [] }, "#abcdef");
-		expect(resolveRoles(palette, { text: "gone" }).text).toBe("#abcdef");
+	});
+
+	it("never leaves text invisible unless the user assigned it so", () => {
+		const palettes = [
+			[],
+			...EXAMPLE.colors.map(({ id }) =>
+				EXAMPLE.colors.filter((c) => c.id !== id),
+			),
+			...EXAMPLE.colors.map((color) => [color]),
+			named("a", "b").colors.slice(0, 1),
+		];
+		for (const colors of palettes) {
+			const roles = resolveRoles({ ...EXAMPLE, colors });
+			expect(roles.text).not.toBe(roles.background);
+		}
+	});
+
+	it("fills roles with colors that have none yet", () => {
+		const colors = EXAMPLE.colors.map((color) =>
+			color.name === "background" ? { ...color, name: "paper" } : color,
+		);
+		expect(resolveRoles({ ...EXAMPLE, colors }).background).toBe("#f7f5f0");
 	});
 
 	it("picks the text that is easier to read", () => {
@@ -54,6 +73,11 @@ describe("buildDocument", () => {
 		const content = { html: "<p>Hi</p>", css: "" };
 		expect(buildDocument(content, new Map())).not.toContain("filter:");
 		expect(buildDocument(content, new Map(), "deutan")).toContain("filter:url");
+	});
+
+	it("removes link elements, which can connect to servers", () => {
+		const html = `<LINK rel=preconnect href="//a.example"><link/rel=icon><p>`;
+		expect(buildDocument({ html, css: "" }, new Map())).not.toMatch(/<link\b/i);
 	});
 
 	it("does not let the sheet leave its element", () => {

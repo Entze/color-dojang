@@ -3,7 +3,7 @@
 /** Roles: the purposes that the colors of a palette serve in a specimen. */
 import { contrast } from "../color/metrics.ts";
 import type { Hex } from "../color/schema.ts";
-import type { Palette } from "../palette/palette.ts";
+import type { Palette, PaletteColor } from "../palette/palette.ts";
 
 export const ROLES = {
 	background: "Background",
@@ -16,30 +16,46 @@ export const ROLES = {
 export type Role = keyof typeof ROLES;
 export type Roles = Readonly<Partial<Record<Role, string>>>;
 
-const FALLBACK: Readonly<Record<Role, Hex>> = {
-	background: "#ffffff",
-	text: "#000000",
-	primary: "#000000",
-	accent: "#000000",
-	highlight: "#000000",
-};
+function blackOrWhite(against: Hex): Hex {
+	return contrast(against, "#000000") >= contrast(against, "#ffffff")
+		? "#000000"
+		: "#ffffff";
+}
 
 /**
  * Finds a color for every role: the assigned one, else the one that is named
- * like the role, else the one at the position of the role.
+ * like the role, else one that has no role yet. If none is left, the text and
+ * the background become readable on each other, and the other roles share the
+ * color of the text.
  */
 export function resolveRoles(
 	{ colors }: Palette,
 	assigned: Roles = {},
 ): Record<Role, Hex> {
-	const entries = (Object.keys(ROLES) as Role[]).map((role, index) => {
+	const roles = Object.keys(ROLES) as Role[];
+	const found = new Map<Role, PaletteColor>();
+	for (const role of roles) {
 		const color =
 			colors.find(({ id }) => id === assigned[role]) ??
-			colors.find(({ name }) => name.trim().toLowerCase() === role) ??
-			colors[index % Math.max(1, colors.length)];
-		return [role, color?.color ?? FALLBACK[role]] as const;
-	});
-	return Object.fromEntries(entries) as Record<Role, Hex>;
+			colors.find(({ name }) => name.trim().toLowerCase() === role);
+		if (color) found.set(role, color);
+	}
+	const free = colors.filter((color) => ![...found.values()].includes(color));
+	for (const role of roles) {
+		const color = found.has(role) ? undefined : free.shift();
+		if (color) found.set(role, color);
+	}
+	const text = found.get("text")?.color;
+	const background =
+		found.get("background")?.color ?? (text ? blackOrWhite(text) : "#ffffff");
+	const readable = text ?? blackOrWhite(background);
+	return {
+		background,
+		text: readable,
+		primary: found.get("primary")?.color ?? readable,
+		accent: found.get("accent")?.color ?? readable,
+		highlight: found.get("highlight")?.color ?? readable,
+	};
 }
 
 /** Of the background and the text color, the one that is easier to read on a color. */

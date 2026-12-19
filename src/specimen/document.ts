@@ -3,8 +3,9 @@
 /**
  * Builds the document that a specimen is shown in. It is meant for an iframe
  * with an empty `sandbox` attribute, which rules out scripts. The policy below
- * rules out requests, except for links that are clicked. Only the policy of the
- * embedding page (`frame-src 'none'`) can prevent those.
+ * rules out requests, with two exceptions. `<link rel=preconnect>` ignores it,
+ * so link elements are renamed. Links that are clicked can only be stopped by
+ * the policy of the embedding page (`frame-src 'none'`). See adr/0005.
  */
 import { CVD_MATRICES, type Vision } from "../color/metrics.ts";
 import type { Hex } from "../color/schema.ts";
@@ -79,5 +80,6 @@ export function buildDocument(
 			: ` style="filter:${simulationFilter(vision)}!important"`;
 	// Otherwise the sheet could end the style element early.
 	const sheet = css.replace(/<\/(?=style)/gi, "<\\/");
-	return `<!doctype html><html lang="en"${filter}><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${POLICY}"><meta name="viewport" content="width=device-width"><style>:root{${variables}}</style><style>${sheet}</style></head><body>${html}</body></html>`;
+	const body = html.replace(/<link(?=[\s/>])/gi, "<removed-link");
+	return `<!doctype html><html lang="en"${filter}><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${POLICY}"><meta http-equiv="x-dns-prefetch-control" content="off"><meta name="viewport" content="width=device-width"><style>:root{forced-color-adjust:none;${variables}}</style><style>${sheet}</style></head><body>${body}</body></html>`;
 }
