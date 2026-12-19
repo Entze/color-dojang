@@ -17,6 +17,7 @@ import {
 	focusedChild,
 	type Panel,
 	setInert,
+	setText,
 	uniqueId,
 } from "./dom.ts";
 
@@ -66,8 +67,8 @@ export function createContrastPanel(store: Store): Panel {
 		min: "1",
 		max: "21",
 		step: "any",
-		value: "4.5",
 	});
+	setText(ratio, "4.5");
 	const other = labelled("Ratio (x:1)", ratio);
 	const news = el("p", { className: "message" });
 	news.setAttribute("aria-live", "polite");
@@ -82,6 +83,7 @@ export function createContrastPanel(store: Store): Panel {
 		} else {
 			const pair = [first.value, second.value] as const;
 			store.change(requireContrast(store.palette, pair, minimum));
+			setText(ratio, ratio.value);
 			const result = checkRequirements(store.palette).find(
 				({ requirement }) => pairKey(requirement.pair) === pairKey(pair),
 			);

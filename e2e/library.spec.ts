@@ -180,3 +180,14 @@ test("the focus stays with its palette if titles are equal", async ({
 		entry ?? "",
 	);
 });
+
+test("constraints stay with their palette", async ({ page }) => {
+	const next = page.getByRole("region", { name: "Next color", exact: true });
+	await press(page, "Save");
+	await next.getByRole("button", { name: "Add constraint" }).click();
+	await expect(next.getByRole("listitem")).toHaveCount(1);
+	await press(page, "New palette");
+	await expect(next.getByRole("listitem")).toHaveCount(0);
+	await press(page, "Open My palette");
+	await expect(next.getByRole("listitem")).toHaveCount(1);
+});

@@ -402,6 +402,52 @@ input[type="checkbox"] {
 	visibility: hidden;
 }
 
+.export .field {
+	max-width: 36rem;
+}
+
+textarea {
+	display: block;
+	width: 100%;
+	margin-block: 0.25rem 0.75rem;
+	padding: 0.5rem;
+	border: 1px solid var(--line);
+	border-radius: 0.375rem;
+	background: var(--panel);
+	color: inherit;
+	font:
+		0.9375rem / 1.5 ui-monospace,
+		monospace;
+	resize: vertical;
+}
+
+.next-color .field {
+	max-width: 36rem;
+}
+
+canvas {
+	display: block;
+	width: 100%;
+	max-width: 54rem;
+	height: auto;
+	border: 1px solid var(--line);
+	border-radius: 0.375rem;
+	cursor: crosshair;
+	touch-action: none;
+}
+
+.picked {
+	display: grid;
+	grid-template-columns: 4rem 1fr;
+	gap: 0.75rem;
+	align-items: center;
+	margin-bottom: 0.75rem;
+}
+
+.next-color .picked .chip {
+	border: 1px solid var(--line);
+}
+
 .library {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
