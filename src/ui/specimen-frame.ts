@@ -19,7 +19,7 @@ const FILTERS_FRAME = CSS.supports("-moz-appearance", "none");
  */
 const IS_PRECISE = navigator.vendor === "Google Inc.";
 
-/** The filters that simulate a vision in this browser. One of them is empty. */
+/** The filters that simulate a vision in this browser. At least one of them is empty. */
 export function simulationFor(vision: Vision): { page: string; frame: string } {
 	if (vision === "normal") return { page: "", frame: "" };
 	const filter = IS_PRECISE

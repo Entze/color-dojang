@@ -61,34 +61,28 @@ function tableStep(
 /**
  * Like `simulationFilter`, but precise in engines that calculate linear light
  * with 8 bits per channel. Dark colors are calculated again with more light, and
- * that result covers the others wherever no channel is cut off by it. The
- * filter puts the white of the frame under the page first, because translucent
- * results would add up.
+ * that result replaces the others wherever no channel is cut off by it. It is
+ * not painted on top of them, because translucent results would add up.
  * See adr/0009.
  */
 export function preciseSimulationFilter(vision: Deficiency): string {
 	const simulated = (scale: number, result: string) =>
-		`<feComponentTransfer in="source">${tableStep("RGB", (value) => scale * toLinear(value))}</feComponentTransfer>${matrixStep(vision)}<feComponentTransfer result="${result}">${tableStep("RGB", (light) => fromLinear(light / scale))}</feComponentTransfer>`;
+		`<feComponentTransfer in="SourceGraphic">${tableStep("RGB", (value) => scale * toLinear(value))}</feComponentTransfer>${matrixStep(vision)}<feComponentTransfer result="${result}">${tableStep("RGB", (light) => fromLinear(light / scale))}</feComponentTransfer>`;
 	// The matrix can make a channel brighter than all channels were before.
 	const gain = Math.max(
 		...CVD_MATRICES[vision].map((row) =>
 			row.reduce((sum, factor) => sum + Math.max(0, factor), 0),
 		),
 	);
-	const covering = DARK_SCALES.map((scale) => {
+	const replacing = DARK_SCALES.map((scale) => {
 		// 1 where the channel is cut off, before or after the matrix. The pixel is
 		// transparent if that is true for any of its channels.
 		const isCut = tableStep("RGB", (value) =>
 			scale * gain * toLinear(value) > 1 ? 1 : 0,
 		);
-		return `${simulated(scale, "scaled")}<feComponentTransfer in="source">${isCut}</feComponentTransfer><feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1 -1 -1 0 1" result="mask"/><feComposite in="scaled" in2="mask" operator="in"/><feComposite in2="total" operator="over" result="total"/>`;
+		return `${simulated(scale, "scaled")}<feComponentTransfer in="SourceGraphic">${isCut}</feComponentTransfer><feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1 -1 -1 0 1" result="mask"/><feComposite in="scaled" in2="mask" operator="in" result="dark"/><feComposite in="total" in2="mask" operator="out"/><feComposite in2="dark" operator="arithmetic" k2="1" k3="1" result="total"/>`;
 	});
-	const source =
-		'<feFlood flood-color="#fff"/><feComposite in="SourceGraphic" operator="over" result="source"/>';
-	return filterAddress(
-		"sRGB",
-		`${source}${simulated(1, "total")}${covering.join("")}`,
-	);
+	return filterAddress("sRGB", `${simulated(1, "total")}${replacing.join("")}`);
 }
 
 /** The name of the custom property for a color, such as `--accent-2` for “Accent 2”. */

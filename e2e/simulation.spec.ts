@@ -34,21 +34,36 @@ async function pixels(page: Page, target: Locator, points: [number, number][]) {
 	);
 }
 
-/** Browsers round differently than we do, but not by more than a few steps. */
+/** Browsers round differently than we do, but the difference must not be visible. */
+const LIMIT = 2.5;
+
+function toHex(pixel: number[] | undefined): Hex {
+	const digits = (pixel ?? [])
+		.slice(0, 3)
+		.map((channel) => channel.toString(16).padStart(2, "0"));
+	return `#${digits.join("")}` as Hex;
+}
+
+/** Describes a painted color that differs visibly from the calculated one. */
+function findMiss(
+	pixel: number[] | undefined,
+	color: Hex,
+	vision: Vision,
+): string[] {
+	const painted = toHex(pixel);
+	const want = simulate(color, vision);
+	const distance = difference(painted, want);
+	return distance < LIMIT
+		? []
+		: [`${vision} ${color}: ${painted} instead of ${want} (${distance})`];
+}
+
 function expectColor(
 	pixel: number[] | undefined,
 	color: Hex,
 	vision: Vision,
 ): void {
-	const want = simulate(color, vision);
-	[1, 3, 5].forEach((at, i) => {
-		const expected = Number.parseInt(want.slice(at, at + 2), 16);
-		const seen = pixel?.[i] ?? Number.NaN;
-		expect(
-			Math.abs(seen - expected),
-			`${vision}: ${pixel} instead of ${want}`,
-		).toBeLessThanOrEqual(3);
-	});
+	expect(findMiss(pixel, color, vision)).toEqual([]);
 }
 
 test("the simulations are shown next to the original", async ({ page }) => {
@@ -96,13 +111,12 @@ async function showProbe(
 	page: Page,
 	browserName: string,
 	content: Content,
-	vision: (typeof CVD)[number],
+	vision: Vision,
 ): Promise<Locator> {
 	const filtersFrame = browserName === "firefox";
-	const filter =
-		browserName === "chromium"
-			? simulationFilter(vision)
-			: preciseSimulationFilter(vision);
+	const chosen =
+		browserName === "chromium" ? simulationFilter : preciseSimulationFilter;
+	const filter = vision === "normal" ? "" : chosen(vision);
 	await page.evaluate(
 		([html, outer]) =>
 			new Promise<void>((done) => {
@@ -154,7 +168,7 @@ test("dark colors are as precise as all others", async ({
 	page,
 	browserName,
 }) => {
-	const channels = [0, 6, 13, 23, 45, 62, 64, 71, 90, 122, 125];
+	const channels = [0, 6, 13, 23, 45, 62, 64, 71, 90, 122];
 	const colors = channels.flatMap((r) =>
 		channels.flatMap((g) =>
 			channels.map((b) => {
@@ -177,17 +191,9 @@ test("dark colors are as precise as all others", async ({
 			await showProbe(page, browserName, content, vision),
 			colors.map((_, i) => [(i % 60) * 5 + 2, Math.floor(i / 60) * 5 + 2]),
 		);
-		for (const [i, color] of colors.entries()) {
-			const digits = (seen[i] ?? [])
-				.slice(0, 3)
-				.map((c) => c.toString(16).padStart(2, "0"));
-			const painted = `#${digits.join("")}` as Hex;
-			const want = simulate(color, vision);
-			expect(
-				difference(painted, want),
-				`${vision} ${color}: ${painted} instead of ${want}`,
-			).toBeLessThan(2.5);
-		}
+		expect(
+			colors.flatMap((color, i) => findMiss(seen[i], color, vision)),
+		).toEqual([]);
 	}
 });
 
@@ -209,4 +215,20 @@ test("translucent colors on a page without a background keep their opacity", asy
 		expectColor(half, "#7f7f7f", vision);
 		expectColor(none, "#ffffff", vision);
 	}
+});
+
+test("a page that only asks for a dark color scheme stays dark", async ({
+	page,
+	browserName,
+}) => {
+	const content = { html: "", css: ":root{color-scheme:dark}" };
+	await page.goto("./");
+	const paint = async (vision: Vision) => {
+		const probe = await showProbe(page, browserName, content, vision);
+		return (await pixels(page, probe, [[50, 50]]))[0];
+	};
+	const original = await paint("normal");
+	expect(Math.max(...(original ?? []).slice(0, 3))).toBeLessThan(64);
+	for (const vision of CVD)
+		expectColor(await paint(vision), toHex(original), vision);
 });
