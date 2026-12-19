@@ -99,6 +99,11 @@ function cleanAttribute(
 		remove();
 	} else if (local === "style" || PRESENTATION.test(local)) {
 		counter.css(value);
+	} else if (
+		element instanceof SVGAnimationElement &&
+		/^(from|to|by|values)$/.test(local)
+	) {
+		counter.css(value);
 	} else if (local === "ping" || local === "target") {
 		// Links without a target open a window, which the sandbox blocks.
 		remove();
@@ -128,9 +133,28 @@ function cleanAttribute(
 	}
 }
 
-/** Cleans everything in a document or a template. */
-function clean(root: ParentNode, counter: Counter): void {
-	for (const element of root.querySelectorAll("*")) {
+/**
+ * Cleans a form. Its controls hide its properties if they have the same name,
+ * such as `<input name="attributes">`. A copy without controls has none of them.
+ */
+function cleanForm(form: HTMLFormElement, counter: Counter): void {
+	const copy = Node.prototype.cloneNode.call(form, false) as HTMLFormElement;
+	for (const attribute of [...copy.attributes]) {
+		cleanAttribute(copy, attribute, counter);
+		if (!copy.hasAttribute(attribute.name))
+			Element.prototype.removeAttribute.call(form, attribute.name);
+	}
+}
+
+/** Cleans an element or a template with everything in it. */
+function clean(root: Element | DocumentFragment, counter: Counter): void {
+	const elements = [...root.querySelectorAll("*")];
+	if (root instanceof Element) elements.unshift(root);
+	for (const element of elements) {
+		if (element instanceof HTMLFormElement) {
+			if (root.contains(element)) cleanForm(element, counter);
+			continue;
+		}
 		// Its ancestor may have been removed in the meantime.
 		if (!root.contains(element) || cleanElement(element, counter)) continue;
 		if (element.localName === "style") counter.css(element.textContent ?? "");
@@ -151,11 +175,22 @@ export function prepare(html: string, css: string): Loaded {
 	const page = new DOMParser().parseFromString(html, "text/html");
 	const counter = new Counter();
 	counter.css(css);
-	clean(page, counter);
+	// Elements hide the properties of the document if they have the same name, such
+	// as `<img name="body">`.
+	const root = Document.prototype.querySelector.call(
+		page,
+		"html",
+	) as HTMLHtmlElement;
+	clean(root, counter);
+	const head = root.querySelector(":scope > head");
+	const body = root.querySelector(
+		":scope > body, :scope > frameset",
+	) as HTMLElement;
 
-	const root = page.documentElement;
 	// The simulation needs this property, and nothing may replace it.
 	root.style.removeProperty("filter");
+	if (root.style.getPropertyPriority("all") === "important")
+		root.style.removeProperty("all");
 	const rootStyle = root.style.cssText;
 	const lang = root.lang;
 	root.removeAttribute("style");
@@ -163,11 +198,11 @@ export function prepare(html: string, css: string): Loaded {
 	// Further html and body tags add their attributes to the existing elements.
 	const tag = (element: Element) =>
 		(element.cloneNode(false) as Element).outerHTML.replace(/<\/\w+>$/, "");
-	const styles = [...page.head.querySelectorAll("style")].map(
+	const styles = [...(head?.querySelectorAll("style") ?? [])].map(
 		(style) => style.outerHTML,
 	);
 	return {
-		html: `${tag(root)}${tag(page.body)}${styles.join("")}${page.body.innerHTML}`,
+		html: `${tag(root)}${tag(body)}${styles.join("")}${body.innerHTML}`,
 		css,
 		rootStyle,
 		lang,

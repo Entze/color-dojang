@@ -3,25 +3,6 @@ import { decode } from "../specimen/decode.ts";
 import { type Loaded, prepare } from "../specimen/load.ts";
 import { button, el, uniqueId } from "./dom.ts";
 
-const MAX_LINES = 200;
-
-/**
- * Replaces the text so that the undo of the browser can bring back the old one.
- * Chromium needs quadratic time in the number of lines for that, so long texts
- * are replaced without it.
- */
-function replaceText(area: HTMLTextAreaElement, text: string): void {
-	const isShort = (value: string) =>
-		value.length < 200_000 &&
-		value.split("\n", MAX_LINES + 1).length <= MAX_LINES;
-	if (isShort(text) && isShort(area.value)) {
-		area.focus();
-		area.select();
-		if (document.execCommand("insertText", false, text)) return;
-	}
-	area.value = text;
-}
-
 /** Lets the user enter or open an HTML snippet and a CSS sheet. */
 export function createLoadForm(onLoad: (loaded: Loaded) => void): {
 	element: HTMLElement;
@@ -33,6 +14,7 @@ export function createLoadForm(onLoad: (loaded: Loaded) => void): {
 	const properties = el("p");
 
 	function load(): void {
+		news.textContent = "";
 		const loaded = prepare(html.area.value, css.area.value);
 		onLoad(loaded);
 		const { blocked } = loaded;
@@ -48,6 +30,15 @@ export function createLoadForm(onLoad: (loaded: Loaded) => void): {
 			rows: 8,
 			spellcheck: false,
 		});
+		// The undo of the browser is no help here: Safari restores nothing, and
+		// Chromium needs quadratic time in the number of lines to make it possible.
+		// The texts change places, so that neither of them is ever lost.
+		let previous = "";
+		const back = button(`Bring back the previous ${label}`, () => {
+			[previous, area.value] = [area.value, previous];
+			load();
+		});
+		back.hidden = true;
 		const file = el("input", { type: "file", id: uniqueId("file"), accept });
 		// Otherwise, opening the same file again after a change would do nothing.
 		file.addEventListener("click", () => {
@@ -56,13 +47,19 @@ export function createLoadForm(onLoad: (loaded: Loaded) => void): {
 		file.addEventListener("change", async () => {
 			const chosen = file.files?.[0];
 			if (!chosen) return;
+			let text: string;
 			try {
-				replaceText(area, decode(new Uint8Array(await chosen.arrayBuffer())));
-				file.focus();
-				load();
+				text = decode(new Uint8Array(await chosen.arrayBuffer()));
 			} catch {
 				news.textContent = `${chosen.name} cannot be read.`;
+				return;
 			}
+			if (area.value.trim() !== "" && area.value !== text) {
+				previous = area.value;
+				back.hidden = false;
+			}
+			area.value = text;
+			load();
 		});
 		return {
 			area,
@@ -73,6 +70,7 @@ export function createLoadForm(onLoad: (loaded: Loaded) => void): {
 				area,
 				el("label", { htmlFor: file.id }, `Open a file for ${label}`),
 				file,
+				back,
 			),
 		};
 	}

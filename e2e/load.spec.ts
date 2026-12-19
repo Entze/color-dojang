@@ -178,6 +178,11 @@ for (const [html, css, told] of [
 		"",
 		"Blocked: 1 external resource.",
 	],
+	[
+		'<svg><rect><animate attributeName="fill" to="url(https://a.example/x#a)"/><animate attributeName="fill" values="red;url(#b)"/></rect></svg>',
+		"",
+		"Blocked: 1 external resource.",
+	],
 	['<video src="data:video/mp4,x"></video>', "", "Blocked: 1 video or sound."],
 	[
 		'<svg><a><text>x</text><set attributeName="href" to="javascript:1"/></a></svg>',
@@ -220,7 +225,7 @@ test("harmless attributes and the root element are kept in every view", async ({
 });
 
 test("a file with thousands of lines opens at once", async ({ page }) => {
-	// Chromium needs more than ten seconds if such a text can be undone.
+	// Chromium needs more than ten seconds to insert such a text as if it was typed.
 	test.setTimeout(10_000);
 	const lines = Array.from({ length: 4000 }, (_, i) => `.a${i} {}`);
 	await panel(page).getByLabel("HTML", { exact: true }).fill("<p>long</p>");
@@ -247,6 +252,8 @@ test("the page cannot turn off the simulation", async ({ page }) => {
 		"--x:{a",
 		"--x:url(a",
 		"filter:none!important",
+		"all:unset!important",
+		"all:initial!important;filter:none!important",
 	].entries()) {
 		await load(page, `<html style='${style}'><p>number ${i}</p></html>`);
 		await expect(frame.contentFrame().getByText(`number ${i}`)).toBeVisible();
@@ -273,29 +280,56 @@ test("a file in another encoding can be opened", async ({ page }) => {
 	await expect(specimen(page).getByText("Größe")).toBeVisible();
 });
 
-test("undo brings back the text that a file replaced", async ({
-	page,
-	browserName,
-}) => {
-	test.skip(
-		browserName === "webkit",
-		"Undo restores nothing in the WebKit for tests. Safari was not tested.",
-	);
+test("the text that a file replaced can be brought back", async ({ page }) => {
 	const area = panel(page).getByLabel("HTML", { exact: true });
-	await area.focus();
-	await page.keyboard.type("by hand");
-	await panel(page)
-		.getByLabel("Open a file for HTML")
-		.setInputFiles({
-			name: "a.html",
-			mimeType: "text/html",
-			buffer: Buffer.from("<p>From a file</p>"),
-		});
-	await expect(specimen(page).getByText("From a file")).toBeVisible();
-	// Not with the keyboard, because not every test browser knows the shortcut.
-	await area.focus();
-	await page.evaluate(() => document.execCommand("undo"));
-	await expect(area).toHaveValue("by hand");
+	const back = panel(page).getByRole("button", {
+		name: "Bring back the previous HTML",
+	});
+	const open = (text: string) =>
+		panel(page)
+			.getByLabel("Open a file for HTML")
+			.setInputFiles({
+				name: "a.html",
+				mimeType: "text/html",
+				buffer: Buffer.from(text),
+			});
+	await open("<p>First file</p>");
+	await expect(specimen(page).getByText("First file")).toBeVisible();
+	await expect(back).toBeHidden();
+	await area.fill("<p>By hand</p>");
+	await open("<p>Second file</p>");
+	await expect(specimen(page).getByText("Second file")).toBeVisible();
+	await back.click();
+	await expect(area).toHaveValue("<p>By hand</p>");
+	await expect(specimen(page).getByText("By hand")).toBeVisible();
+	// The text that was replaced by that is not lost either.
+	await back.click();
+	await expect(area).toHaveValue("<p>Second file</p>");
+});
+
+test("names of elements do not get in the way", async ({ page }) => {
+	const names = [
+		..."matches attributes localName contains remove cloneNode".split(" "),
+		..."querySelector querySelectorAll documentElement head body".split(" "),
+	];
+	const fields = names
+		.map((name) => `<input name="${name}"><input name="${name}">`)
+		.join("");
+	const images = names.map((name) => `<img name="${name}">`).join("");
+	const forms = names.map((name) => `<form name="${name}"></form>`).join("");
+	await load(
+		page,
+		`<form action="https://a.example" onsubmit="x()" class="kept">${fields}</form>${images}${forms}<p>All there</p>`,
+	);
+	await expect(news(page)).toContainText("Blocked: 1 script, 1 form address.");
+	// Read from the outside, because the names get in the way of Playwright too.
+	const frame = page.locator(
+		'iframe[title="Specimen: Your own page, Normal"]:not([aria-hidden])',
+	);
+	await expect(frame).toHaveAttribute(
+		"srcdoc",
+		/<form class="kept"><input name="matches">.*<p>All there<\/p>/,
+	);
 });
 
 const ATTACKS: Record<
