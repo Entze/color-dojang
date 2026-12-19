@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /** Validation of minerva tickets and the glossary, as described in minerva/PRIMER.md. */
+import { lexer } from "marked";
 import { parse } from "yaml";
 
 export type Kind = "adr" | "usc";
@@ -33,44 +34,44 @@ const MAX_CONTEXT_WORDS = 1000;
 interface Section {
 	readonly level: number;
 	readonly title: string;
+	/** The text up to the next heading of any level. */
+	readonly intro: string;
+	/** The text up to the next heading of the same or a higher level. */
 	readonly text: string;
 }
 
-/** Splits markdown into the text before the first heading and its ATX sections. */
+/** Splits markdown into the text before the first heading and its sections. */
 export function sections(markdown: string): {
 	preamble: string;
 	sections: Section[];
 } {
-	const result: { level: number; title: string; lines: string[] }[] = [];
-	const preamble: string[] = [];
-	let fence: string | undefined;
-	for (const line of markdown.split(/\r?\n/)) {
-		const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
-		if (marker !== undefined) {
-			if (fence === undefined) fence = marker;
-			else if (marker[0] === fence[0] && marker.length >= fence.length)
-				fence = undefined;
-		}
-		const heading =
-			fence === undefined && marker === undefined
-				? /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line)
-				: null;
-		if (heading) {
-			result.push({
-				level: heading[1]?.length ?? 0,
-				title: heading[2] ?? "",
-				lines: [],
-			});
+	const all: { level: number; title: string; intro: string; text: string }[] =
+		[];
+	// The sections that contain the current position, from the outside in.
+	let open: typeof all = [];
+	let preamble = "";
+	for (const token of lexer(markdown)) {
+		if (token.type === "heading") {
+			const level: number = token["depth"];
+			open = open.filter((section) => section.level < level);
+			for (const section of open) section.text += token.raw;
+			const title = String(token["text"]).trim();
+			const section = { level, title, intro: "", text: "" };
+			all.push(section);
+			open.push(section);
 		} else {
-			(result.at(-1)?.lines ?? preamble).push(line);
+			for (const section of open) section.text += token.raw;
+			const current = all.at(-1);
+			if (current) current.intro += token.raw;
+			else preamble += token.raw;
 		}
 	}
 	return {
-		preamble: preamble.join("\n").trim(),
-		sections: result.map(({ level, title, lines }) => ({
-			level,
-			title,
-			text: lines.join("\n").trim(),
+		preamble: preamble.trim(),
+		sections: all.map(({ intro, text, ...section }) => ({
+			...section,
+			intro: intro.trim(),
+			text: text.trim(),
 		})),
 	};
 }
@@ -161,8 +162,9 @@ function checkOutline(
 		all[0]?.level !== 1
 	)
 		messages.push("the ticket must start with its only h1 heading");
-	if (all[0]?.level === 1 && all[0].text !== "")
+	if (all[0]?.level === 1 && all[0].intro !== "")
 		messages.push("there must be no text directly below the h1 heading");
+	if (all[0]?.title === "") messages.push("the h1 heading must not be empty");
 	const titles = all
 		.filter(({ level }) => level === 2)
 		.map(({ title }) => title);
@@ -205,7 +207,7 @@ function checkUsc(body: string): string[] {
 			`the context has ${words} words, split the USC (limit: ${MAX_CONTEXT_WORDS})`,
 		);
 	const criteria = all.find(({ title }) => title === "Acceptance Criteria");
-	if (criteria && !/^[-*] \S/.test(criteria.text))
+	if (criteria && lexer(criteria.text)[0]?.type !== "list")
 		messages.push("the acceptance criteria must be a list");
 	return messages;
 }
@@ -258,7 +260,9 @@ export function validate(files: Files, base?: Files): Problem[] {
 						? `"${id}" is not a ticket of the same kind`
 						: !tickets.has(id)
 							? `"${id}" does not exist`
-							: undefined;
+							: tickets.get(id)?.status === "planned"
+								? `"${id}" is still planned and cannot supersede a ticket`
+								: undefined;
 			if (message) problems.push({ file: `minerva/${ticket.id}.md`, message });
 		}
 	}

@@ -48,13 +48,21 @@ describe("release", () => {
 		).toContain(`[0.1.1]: ${repository}/compare/0.1.0...0.1.1\n[0.1.0]:`);
 	});
 
-	it("refuses versions that are not newer and empty releases", () => {
+	it("refuses versions that are not newer", () => {
 		const text = changelog("### Fixed\n\n- Bug.", "0.2.0");
 		expect(() => release(text, "0.1.9", "2026-02-03", repository)).toThrow(
 			/not newer/,
 		);
-		expect(() =>
-			release(changelog("", "0.2.0"), "0.3.0", "2026-02-03", repository),
-		).toThrow(/no entries/);
+	});
+
+	it("releases a requested version without entries", () => {
+		const text = release(
+			changelog("", "0.2.0"),
+			"1.0.0",
+			"2026-02-03",
+			repository,
+		);
+		expect(notes(text, "1.0.0")).toBe("No notable changes since 0.2.0.");
+		expect(notes(text, "0.2.0")).toContain("- Old.");
 	});
 });

@@ -9,7 +9,11 @@ export interface Result {
 const SOFT_LIMIT = 50;
 const HARD_LIMIT = 72;
 const SCISSORS = "# ------------------------ >8 ------------------------";
-const TRAILER = /^[A-Za-z][A-Za-z0-9-]*: \S/;
+/** Lines that cannot be wrapped: author attributions and single long words, such as URLs. */
+const UNWRAPPABLE = /^([A-Za-z-]+-by: .*|\s*([-*] |[A-Za-z-]+: )?\S+)$/i;
+/** The headers that git and GitHub write for merge commits, which are exempt. */
+const MERGE =
+	/^Merge ((remote-tracking )?branch(es)? '|(tag|commit) '|pull request #\d+ from )/;
 
 /** Removes what git removes: the scissors section, comments and outer blank lines. */
 function clean(message: string): string[] {
@@ -35,13 +39,7 @@ export function checkCommitMessage(message: string): Result {
 	const header = lines[0];
 	if (header === undefined)
 		return { errors: ["the message is empty"], warnings };
-	// Messages that git writes for merge commits are exempt.
-	if (
-		/^Merge (branch|pull request|remote-tracking branch|commit|tag) /.test(
-			header,
-		)
-	)
-		return { errors, warnings };
+	if (MERGE.test(header)) return { errors, warnings };
 
 	const size = length(header);
 	if (size > HARD_LIMIT)
@@ -54,21 +52,15 @@ export function checkCommitMessage(message: string): Result {
 		);
 	if (!/^\p{Lu}/u.test(header))
 		errors.push("the header must start with a capital letter");
-	if (/[\p{P}]$/u.test(header) && !/[)\]"'`]$/.test(header))
+	if (/[.,:;!?…]$/.test(header))
 		errors.push("the header must not end with punctuation");
 	if (lines.length > 1 && lines[1] !== "")
 		errors.push("a blank line must follow the header");
 
-	const lastBlank = lines.lastIndexOf("");
-	const footer =
-		lastBlank > 0 && TRAILER.test(lines[lastBlank + 1] ?? "")
-			? lastBlank
-			: lines.length;
-	lines.slice(1, footer).forEach((line, index) => {
-		// A line without spaces, such as a URL, cannot be wrapped.
-		if (length(line) > HARD_LIMIT && /\s/.test(line.trim()))
+	lines.slice(1).forEach((line, index) => {
+		if (length(line) > HARD_LIMIT && !UNWRAPPABLE.test(line))
 			errors.push(
-				`line ${index + 2} has ${length(line)} characters, wrap the body at ${HARD_LIMIT}`,
+				`line ${index + 2} has ${length(line)} characters, wrap it at ${HARD_LIMIT}`,
 			);
 	});
 	return { errors, warnings };

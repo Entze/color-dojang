@@ -27,7 +27,7 @@ jobs:
     permissions:
       contents: write
     outputs:
-      version: ${{ steps.version.outputs.version }}
+      version: ${{ steps.release.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,14 +41,19 @@ jobs:
         env:
           REQUESTED: ${{ inputs.version }}
         run: |
-          next="$(mise run --quiet next-version)"
-          if [ -n "$next" ] && [ -n "$REQUESTED" ]; then next="$REQUESTED"; fi
-          echo "version=$next" >> "$GITHUB_OUTPUT"
-      - name: Release
-        if: steps.version.outputs.version != ''
+          next="${REQUESTED:-$(mise run --quiet next-version)}"
+          echo "next=$next" >> "$GITHUB_OUTPUT"
+      # Before anything is published, so that a broken build is not released.
+      - name: Build
+        if: steps.version.outputs.next != ''
+        run: |
+          pnpm install --frozen-lockfile
+          mise run build
+      - name: Commit and tag
+        if: steps.version.outputs.next != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ steps.version.outputs.next }}
         run: |
           mise run prepare-release "$VERSION"
           git config user.name "github-actions[bot]"
@@ -57,8 +62,20 @@ jobs:
           git tag "$VERSION"
           gh auth setup-git
           git push --atomic origin HEAD:main "refs/tags/$VERSION"
-          mise run --quiet release-notes "$VERSION" > "$RUNNER_TEMP/notes.md"
-          gh release create "$VERSION" --verify-tag --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+      # Also completes a release of which only the commit and the tag exist,
+      # because an earlier run failed at this point.
+      - name: Create the GitHub release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(mise run --quiet latest-version)"
+          if [ "$version" = "0.0.0" ]; then exit 0; fi
+          releases="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')"
+          if grep --quiet --line-regexp --fixed-strings "$version" <<< "$releases"; then exit 0; fi
+          mise run --quiet release-notes "$version" > "$RUNNER_TEMP/notes.md"
+          gh release create "$version" --verify-tag --title "$version" --notes-file "$RUNNER_TEMP/notes.md"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
   # A separate job, so that a failed deployment can be repeated on its own.
   deploy:

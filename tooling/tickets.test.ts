@@ -67,6 +67,38 @@ describe("validate", () => {
 		expect(messages(files([file, content])).join("\n")).toMatch(expected);
 	});
 
+	it.each([
+		["setext", "Second\n==="],
+		["indented", " # Second"],
+	])("finds a second h1 heading (%s)", (_, heading) => {
+		const content = `${usc()}\n${heading}\n`;
+		expect(messages(files(["minerva/usc/0000.md", content])).join()).toMatch(
+			/only h1/,
+		);
+	});
+
+	it("counts the words of the context below subheadings", () => {
+		const context = `Text.\n\n### More\n\n${"word ".repeat(1001)}`;
+		expect(
+			messages(files(["minerva/usc/0000.md", usc("active", context)])).join(),
+		).toMatch(/split/);
+	});
+
+	it("accepts numbered criteria and inline code at the start of a line", () => {
+		const content = usc("active", "```a``` is code.").replace("- It", "1. It");
+		expect(messages(files(["minerva/usc/0000.md", content]))).toEqual([]);
+	});
+
+	it("rejects a ticket that is superseded by a planned one", () => {
+		const old = adr("status: superseded\nsuperseded_by: [adr/0001]");
+		const next = adr("status: planned");
+		expect(
+			messages(
+				files(["minerva/adr/0000.md", old], ["minerva/adr/0001.md", next]),
+			).join(),
+		).toMatch(/still planned/);
+	});
+
 	it("ignores headings in code fences", () => {
 		const context = "Text.\n\n```md\n# Not a heading\n```";
 		expect(
