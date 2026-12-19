@@ -45,7 +45,7 @@ color-dojang (色彩道場) is a web application, hosted on GitHub Pages, where 
 - Use [hk](https://hk.jdx.dev/) for git hooks:
   - Prefer hk's builtins (list them with `hk builtins`) over custom steps.
   - Put slow checks (those only worth running in CI) into the `slow` profile.
-  - Lint GitHub Actions workflows with the `jactionlint` builtin.
+  - Lint GitHub Actions workflows with [arbitre](https://arbitre.jdx.dev/). Use hk's builtin for it as soon as there is one.
 
 ## GitHub Actions Workflows
 
