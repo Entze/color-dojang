@@ -4,6 +4,7 @@ import { Store } from "./palette/store.ts";
 import { createColorEditor } from "./ui/color-editor.ts";
 import { createContrastPanel } from "./ui/contrast-panel.ts";
 import { keepFocus } from "./ui/dom.ts";
+import { createGroupsPanel } from "./ui/groups-panel.ts";
 import { createPalettePanel } from "./ui/palette-panel.ts";
 
 const app = document.querySelector("#app");
@@ -13,7 +14,11 @@ const store = new Store(EXAMPLE, "c3");
 let shown: string | undefined;
 
 const palettePanel = createPalettePanel(store);
-const panels = [palettePanel, createContrastPanel(store)];
+const panels = [
+	palettePanel,
+	createContrastPanel(store),
+	createGroupsPanel(store),
+];
 const editor = createColorEditor("#2f6f5e", (color) => {
 	if (store.selected)
 		store.change(recolor(store.palette, store.selected, color), store.selected);
