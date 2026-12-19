@@ -24,7 +24,7 @@ export const FORMATS: Readonly<
 /** Rounds so finely that reading the coordinates back leads to the same color. */
 export function roundedCoordinates(color: Hex, schema: SchemaId): Coordinates {
 	return toCoordinates(color, schema).map((value, i) => {
-		const digits = SCHEMAS[schema].coordinates[i]?.key === "c" ? 5 : 2;
+		const digits = SCHEMAS[schema].coordinates[i]?.key === "c" ? 6 : 3;
 		return Number(value.toFixed(digits));
 	}) as unknown as Coordinates;
 }
@@ -65,7 +65,7 @@ export function exportPalette(
 		return [
 			...note.map((text) => `// ${text}`),
 			...properties.map(
-				([name, color]) => `$${name.slice(2)}: ${toCss(color, schema)};`,
+				([name, color]) => `${variableName(name)}: ${toCss(color, schema)};`,
 			),
 			"",
 		].join("\n");
@@ -78,12 +78,20 @@ export function exportPalette(
 	].join("\n");
 }
 
+/** Names of SCSS variables must not start with a digit. No other name starts with "_". */
+function variableName(property: string): string {
+	const name = property.slice(2);
+	return /^\p{N}/u.test(name) ? `$_${name}` : `$${name}`;
+}
+
 /** A file name that works on every system. */
 export function fileName(title: string, format: FormatId): string {
-	const slug = title
+	const words = title
+		.normalize("NFC")
 		.toLowerCase()
-		.replace(/[^\p{L}\p{N}]+/gu, "-")
-		.replace(/^-|-$/g, "")
-		.slice(0, 60);
+		.replace(/[^\p{L}\p{M}\p{N}]+/gu, "-")
+		.replace(/^-/, "");
+	// By code point, so that no character is cut in half.
+	const slug = [...words].slice(0, 60).join("").replace(/-$/, "");
 	return `${slug || "palette"}.${format}`;
 }

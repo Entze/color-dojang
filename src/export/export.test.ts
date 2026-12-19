@@ -57,6 +57,18 @@ describe("export", () => {
 		);
 	});
 
+	it("writes SCSS names that start with a letter or an underscore", () => {
+		const names = ["500", "color 500", "1st"];
+		const colors = EXAMPLE.colors
+			.slice(0, 3)
+			.map((color, i) => ({ ...color, name: names[i] ?? "" }));
+		const found = exportPalette({ ...EXAMPLE, colors }, "scss", "rgb")
+			.trim()
+			.split("\n")
+			.map((line) => line.split(":")[0]);
+		expect(found).toEqual(["$_500", "$color-500", "$_1st"]);
+	});
+
 	it("writes JSON with the original names", () => {
 		const { title, colors } = JSON.parse(exportPalette(EXAMPLE, "json", "rgb"));
 		expect(title).toBe("My palette");
@@ -71,6 +83,8 @@ describe("export", () => {
 		["My palette!", "my-palette.css"],
 		["../../etc", "etc.css"],
 		["", "palette.css"],
+		[`${"a".repeat(59)} b`, `${"a".repeat(59)}.css`],
+		["𠀀".repeat(70), `${"𠀀".repeat(60)}.css`],
 	])("names the file for %j %s", (title, expected) => {
 		expect(fileName(title, "css")).toBe(expected);
 	});
