@@ -2,7 +2,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { simulate, type Vision } from "../src/color/metrics.ts";
 import type { Hex } from "../src/color/schema.ts";
-import { buildDocument } from "../src/specimen/document.ts";
+import { buildDocument, simulationFilter } from "../src/specimen/document.ts";
 
 const CVD = ["protan", "deutan", "tritan"] as const;
 const panel = (page: Page) =>
@@ -10,7 +10,7 @@ const panel = (page: Page) =>
 
 /** Reads the painted pixels, because computed styles do not include the filter. */
 async function pixels(page: Page, target: Locator, points: [number, number][]) {
-	const png = (await target.screenshot()).toString("base64");
+	const png = (await target.screenshot({ scale: "css" })).toString("base64");
 	return page.evaluate(
 		async ([data, positions]) => {
 			const image = new Image();
@@ -29,15 +29,29 @@ async function pixels(page: Page, target: Locator, points: [number, number][]) {
 	);
 }
 
-function expectColor(pixel: number[] | undefined, color: Hex, vision: Vision) {
+const toLinear = (channel: number) => {
+	const value = channel / 255;
+	return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+};
+
+/**
+ * Browsers round differently than we do. Nobody can see a difference of 3 steps.
+ * Firefox calculates in linear light with 8 bits, where one step is many steps
+ * of a very dark channel, which is just as invisible.
+ */
+function expectColor(
+	pixel: number[] | undefined,
+	color: Hex,
+	vision: Vision,
+): void {
 	const want = simulate(color, vision);
 	[1, 3, 5].forEach((at, i) => {
-		const channel = Number.parseInt(want.slice(at, at + 2), 16);
-		// The browser may round differently than we do.
-		expect(
-			Math.abs((pixel?.[i] ?? 999) - channel),
-			`${vision} ${want}`,
-		).toBeLessThanOrEqual(1);
+		const expected = Number.parseInt(want.slice(at, at + 2), 16);
+		const seen = pixel?.[i] ?? Number.NaN;
+		const isClose =
+			Math.abs(seen - expected) <= 3 ||
+			Math.abs(toLinear(seen) - toLinear(expected)) <= 1.5 / 255;
+		expect(isClose, `${vision}: ${pixel} instead of ${want}`).toBe(true);
 	});
 }
 
@@ -62,8 +76,13 @@ test("the simulations are shown next to the original", async ({ page }) => {
 				.getByRole("navigation"),
 		).toBeVisible();
 		// The corner inside of the border belongs to the navigation bar.
-		const [corner] = await pixels(page, page.getByTitle(title), [[8, 8]]);
+		const [corner, bottom] = await pixels(page, page.getByTitle(title), [
+			[8, 8],
+			[8, 480],
+		]);
 		expectColor(corner, "#2f6f5e", vision);
+		// The page is shorter than the frame, but its background is not.
+		expectColor(bottom, "#f7f5f0", vision);
 	}
 	for (const box of await panel(page).getByRole("checkbox").all())
 		await box.uncheck();
@@ -78,6 +97,7 @@ test("the simulations are shown next to the original", async ({ page }) => {
 
 test("the simulation covers images, gradients and the page itself", async ({
 	page,
+	browserName,
 }) => {
 	const svg = encodeURIComponent(
 		'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#2f6f5e"/></svg>',
@@ -89,18 +109,25 @@ test("the simulation covers images, gradients and the page itself", async ({
 	await page.goto("./");
 	for (const vision of CVD) {
 		await page.evaluate(
-			(html) =>
+			([html, filter]) =>
 				new Promise<void>((done) => {
 					document.querySelector("#probe")?.remove();
 					const frame = document.createElement("iframe");
 					frame.id = "probe";
 					frame.setAttribute("sandbox", "");
 					frame.style.cssText = "border:0;width:300px;height:100px";
+					frame.style.filter = filter;
 					frame.onload = () => done();
 					frame.srcdoc = html;
 					document.body.prepend(frame);
 				}),
-			buildDocument(content, new Map(), vision),
+			// The same distinction as in src/ui/specimen-frame.ts.
+			browserName === "firefox"
+				? ([
+						buildDocument(content, new Map()),
+						simulationFilter(vision),
+					] as const)
+				: ([buildDocument(content, new Map(), vision), ""] as const),
 		);
 		const seen = await pixels(page, page.locator("#probe"), [
 			[50, 50],
