@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { VISIONS } from "../color/metrics.ts";
 import { assignRole } from "../palette/palette.ts";
 import type { Store } from "../palette/store.ts";
 import {
 	buildDocument,
 	paletteProperties,
 	roleProperties,
+	simulationFilter,
 } from "../specimen/document.ts";
 import { ROLES, type Role, resolveRoles } from "../specimen/roles.ts";
 import { SPECIMENS } from "../specimen/specimens.ts";
 import { el, type Panel, uniqueId } from "./dom.ts";
-import { createSpecimenFrame } from "./specimen-frame.ts";
+import { createSpecimenFrame, FILTERS_FRAME } from "./specimen-frame.ts";
+import { VISION_LABELS } from "./visions.ts";
 
 const KINDS = { widget: "Widgets", site: "Example sites" } as const;
 
@@ -42,20 +45,39 @@ export function createSpecimenPanel(store: Store): Panel {
 		);
 	}
 
-	const frame = createSpecimenFrame();
+	const views = VISIONS.map((vision) => {
+		const label = VISION_LABELS[vision];
+		const box = el("input", { type: "checkbox", checked: vision === "normal" });
+		box.addEventListener("change", renderFrames);
+		const frame = createSpecimenFrame(
+			FILTERS_FRAME && vision !== "normal" ? simulationFilter(vision) : "",
+		);
+		const figure = el("figure", {}, el("figcaption", {}, label), frame.element);
+		return { vision, label, box, frame, figure };
+	});
+	const none = el("p", {}, "Choose at least one kind of vision.");
 
-	function renderFrame(): void {
+	function renderFrames(): void {
 		const specimen = SPECIMENS.find(({ id }) => id === choice.value);
 		if (!specimen) return;
 		const { palette } = store;
-		const html = buildDocument(
-			specimen,
-			new Map([
-				...paletteProperties(palette),
-				...roleProperties(resolveRoles(palette, palette.roles)),
-			]),
-		);
-		frame.show(`Specimen: ${specimen.label}`, html);
+		const properties = new Map([
+			...paletteProperties(palette),
+			...roleProperties(resolveRoles(palette, palette.roles)),
+		]);
+		for (const { vision, label, box, frame, figure } of views) {
+			figure.hidden = !box.checked;
+			if (box.checked)
+				frame.show(
+					`Specimen: ${specimen.label}, ${label}`,
+					buildDocument(
+						specimen,
+						properties,
+						FILTERS_FRAME ? "normal" : vision,
+					),
+				);
+		}
+		none.hidden = views.some(({ box }) => box.checked);
 	}
 
 	function renderRoles(): void {
@@ -73,7 +95,7 @@ export function createSpecimenPanel(store: Store): Panel {
 		}
 	}
 
-	choice.addEventListener("change", renderFrame);
+	choice.addEventListener("change", renderFrames);
 
 	const element = el(
 		"section",
@@ -92,14 +114,25 @@ export function createSpecimenPanel(store: Store): Panel {
 			"Automatic picks the color that is named like the role, or else one that has no role yet. If none is left, text and background become black or white.",
 		),
 		roles,
-		frame.element,
+		el(
+			"fieldset",
+			{},
+			el("legend", {}, "Seen with this vision"),
+			el(
+				"div",
+				{ className: "choices" },
+				...views.map(({ box, label }) => el("label", {}, box, label)),
+			),
+		),
+		none,
+		el("div", { className: "frames" }, ...views.map(({ figure }) => figure)),
 	);
 	element.setAttribute("aria-labelledby", heading.id);
 	return {
 		element,
 		render() {
 			renderRoles();
-			renderFrame();
+			renderFrames();
 		},
 		focusedIndex: () => -1,
 		focus: () => choice.focus(),
