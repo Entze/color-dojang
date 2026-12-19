@@ -12,7 +12,8 @@ if (!app) throw new Error("the page has no #app element");
 const store = new Store(EXAMPLE, "c3");
 let shown: string | undefined;
 
-const panel = createPalettePanel(store);
+const palettePanel = createPalettePanel(store);
+const panels = [palettePanel, createContrastPanel(store)];
 const editor = createColorEditor("#2f6f5e", (color) => {
 	if (store.selected)
 		store.change(recolor(store.palette, store.selected, color), store.selected);
@@ -47,19 +48,20 @@ function renderEditor(): void {
 }
 
 function render(): void {
-	const index = panel.focusedIndex();
+	const owner =
+		panels.find(({ element }) => element.contains(document.activeElement)) ??
+		palettePanel;
+	const index = owner.focusedIndex();
 	keepFocus(
 		() => {
 			renderEditor();
-			panel.render();
-			contrastPanel.render();
+			for (const panel of panels) panel.render();
 		},
-		() => panel.focus(index),
+		() => owner.focus(index),
 	);
 }
 
-const contrastPanel = createContrastPanel(store);
-
 store.subscribe(render);
-app.append(panel.element, editor.element, contrastPanel.element);
+const [first, ...others] = panels.map(({ element }) => element);
+app.append(first ?? "", editor.element, ...others);
 render();

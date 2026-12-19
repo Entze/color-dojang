@@ -11,7 +11,14 @@ import {
 	requireContrast,
 } from "../palette/requirements.ts";
 import type { Store } from "../palette/store.ts";
-import { button, el, setInert, uniqueId } from "./dom.ts";
+import {
+	button,
+	el,
+	focusedChild,
+	type Panel,
+	setInert,
+	uniqueId,
+} from "./dom.ts";
 
 const OTHER = "other";
 const THRESHOLDS: readonly (readonly [string, string])[] = [
@@ -32,11 +39,13 @@ function labelled(label: string, control: HTMLElement): HTMLDivElement {
 	return el("div", {}, el("label", { htmlFor: control.id }, label), control);
 }
 
+/** The minimum is not rounded, so that a ratio never seems to equal one that it misses. */
+function describe({ colors: [a, b], contrast, requirement }: Result): string {
+	return `${a.name} and ${b.name}: ${formatRatio(contrast)}, at least ${requirement.minimum}:1 required`;
+}
+
 /** Shows the contrast of all pairs and the requirements that the user set. */
-export function createContrastPanel(store: Store): {
-	element: HTMLElement;
-	render(): void;
-} {
+export function createContrastPanel(store: Store): Panel {
 	const heading = el("h2", { id: uniqueId("contrast") }, "Contrast");
 	const table = el("table");
 	const scroll = el("div", { className: "scroll", tabIndex: 0 }, table);
@@ -56,7 +65,7 @@ export function createContrastPanel(store: Store): {
 		type: "number",
 		min: "1",
 		max: "21",
-		step: "0.1",
+		step: "any",
 		value: "4.5",
 	});
 	const other = labelled("Ratio (x:1)", ratio);
@@ -71,10 +80,13 @@ export function createContrastPanel(store: Store): {
 		} else if (!isRatio(minimum)) {
 			news.textContent = "A ratio lies between 1 and 21.";
 		} else {
-			news.textContent = "";
-			store.change(
-				requireContrast(store.palette, [first.value, second.value], minimum),
+			const pair = [first.value, second.value] as const;
+			store.change(requireContrast(store.palette, pair, minimum));
+			const result = checkRequirements(store.palette).find(
+				({ requirement }) => pairKey(requirement.pair) === pairKey(pair),
 			);
+			if (result)
+				news.textContent = `${describe(result)}: ${result.met ? "met" : "not met"}.`;
 		}
 	});
 	const showOther = () => {
@@ -88,22 +100,21 @@ export function createContrastPanel(store: Store): {
 		const verdict = el("span", { className: "verdict" });
 		const text = el("span");
 		const remove = button("Remove", () => {
-			const keys = [...rows.keys()];
-			const index = keys.indexOf(pairKey(pair));
-			const next = keys[index + 1] ?? keys[index - 1];
+			const names = pair.map(
+				(id) => store.palette.colors.find((color) => color.id === id)?.name,
+			);
 			store.change(dropRequirement(store.palette, pair));
-			((next && rows.get(next)?.remove) || add).focus();
-			news.textContent = "The requirement was removed.";
+			news.textContent = `The requirement for ${names.join(" and ")} was removed.`;
 		});
 		return {
 			element: el("li", {}, sample, verdict, text, remove),
 			remove,
-			update({ colors: [a, b], contrast: actual, met, requirement }) {
+			update(result) {
+				const [a, b] = result.colors;
 				sample.style.color = a.color;
 				sample.style.backgroundColor = b.color;
-				verdict.textContent = met ? "✓ Met" : "✗ Not met";
-				// Not rounded, so that it never seems to equal a ratio that it misses.
-				text.textContent = `${a.name} and ${b.name}: ${formatRatio(actual)}, at least ${requirement.minimum}:1 required`;
+				verdict.textContent = result.met ? "✓ Met" : "✗ Not met";
+				text.textContent = describe(result);
 				remove.setAttribute(
 					"aria-label",
 					`Remove requirement for ${a.name} and ${b.name}`,
@@ -159,7 +170,7 @@ export function createContrastPanel(store: Store): {
 		select.replaceChildren(...colors.map((c) => new Option(c.name, c.id)));
 		select.value = colors.some(({ id }) => id === value)
 			? value
-			: (colors[fallback]?.id ?? "");
+			: ((colors[fallback] ?? colors[0])?.id ?? "");
 	}
 
 	function render(): void {
@@ -167,7 +178,13 @@ export function createContrastPanel(store: Store): {
 		renderTable(palette);
 		renderOptions(first, 1);
 		renderOptions(second, 0);
+		if (first.value === second.value)
+			second.value =
+				palette.colors.find(({ id }) => id !== first.value)?.id ?? second.value;
 		setInert(add, palette.colors.length < 2);
+		scroll.hidden = palette.colors.length < 2;
+		// A message describes the last change, so any other change outdates it.
+		news.textContent = "";
 
 		const results = checkRequirements(palette);
 		const keys = new Set(results.map((r) => pairKey(r.requirement.pair)));
@@ -210,5 +227,13 @@ export function createContrastPanel(store: Store): {
 		news,
 	);
 	element.setAttribute("aria-labelledby", heading.id);
-	return { element, render };
+	return {
+		element,
+		render,
+		focusedIndex: () => focusedChild(list),
+		focus(index) {
+			const buttons = [...rows.values()].map(({ remove }) => remove);
+			(index === -1 ? add : (buttons[index] ?? buttons.at(-1) ?? add)).focus();
+		},
+	};
 }

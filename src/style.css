@@ -248,8 +248,16 @@ td {
 }
 
 th {
-	overflow-wrap: break-word;
+	min-width: 8.5rem;
+	max-width: 11rem;
+	overflow-wrap: anywhere;
 	text-align: start;
+}
+
+tbody th {
+	position: sticky;
+	left: 0;
+	background: var(--panel);
 }
 
 .requirements {

@@ -85,3 +85,40 @@ test("the panel is accessible and fits on narrow screens", async ({ page }) => {
 		),
 	).toBe(true);
 });
+
+test("the focus stays in the panel, and changes are announced", async ({
+	page,
+}) => {
+	const add = panel(page).getByRole("button", { name: "Require contrast" });
+	await panel(page).getByLabel("First color").selectOption("accent");
+	await panel(page).getByLabel("Second color").selectOption("text");
+	await add.press("Enter");
+	await expect(
+		panel(page).getByText("at least 4.5:1 required: not met."),
+	).toBeVisible();
+	await items(page).last().getByRole("button").focus();
+	await page.keyboard.press("Control+z");
+	await expect(items(page).last().getByRole("button")).toBeFocused();
+	await page.keyboard.press("Enter");
+	await expect(
+		panel(page).getByText("The requirement for primary and background was"),
+	).toBeVisible();
+	await page.getByRole("button", { name: "Undo" }).click();
+	await expect(panel(page).getByText("was removed")).toHaveCount(0);
+});
+
+test("the form offers a valid pair and valid ratios", async ({ page }) => {
+	await page
+		.getByRole("button", { name: "Remove background", exact: true })
+		.click();
+	const value = (label: string) => panel(page).getByLabel(label).inputValue();
+	expect(await value("First color")).not.toBe(await value("Second color"));
+	await panel(page).getByLabel("Minimum contrast").selectOption("other");
+	const ratio = panel(page).getByLabel("Ratio (x:1)");
+	await ratio.fill("4.55");
+	expect(
+		await ratio.evaluate((field) =>
+			(field as HTMLInputElement).checkValidity(),
+		),
+	).toBe(true);
+});

@@ -26,6 +26,11 @@ describe("requirements", () => {
 		expect(requireContrast(empty, pair, minimum)).toBe(empty);
 	});
 
+	it("stays the same object if nothing changes", () => {
+		const palette = requireContrast(empty, ["c1", "c2"], 4.5);
+		expect(requireContrast(palette, ["c1", "c2"], 4.5)).toBe(palette);
+	});
+
 	it("is met from the minimum on", () => {
 		let palette = recolor(empty, "c1", "#ffffff");
 		palette = recolor(palette, "c2", "#000000");

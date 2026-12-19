@@ -2,6 +2,23 @@
 
 type Child = Node | string;
 
+/** A part of the page that shows the state of the store. */
+export interface Panel {
+	readonly element: HTMLElement;
+	render(): void;
+	/** The position of the entry whose controls have the focus, or -1. */
+	focusedIndex(): number;
+	/** Focuses the entry at the position, or what comes closest to it. */
+	focus(index: number): void;
+}
+
+/** The position of the child that contains the focus, or -1. */
+export function focusedChild(list: HTMLElement): number {
+	return [...list.children].findIndex((child) =>
+		child.contains(document.activeElement),
+	);
+}
+
 /** Creates an element with properties (not attributes) and children. */
 export function el<K extends keyof HTMLElementTagNameMap>(
 	tag: K,

@@ -36,7 +36,8 @@ export function requireContrast(
 	if (pair[0] === pair[1] || !isRatio(minimum)) return palette;
 	const requirement = { pair, minimum };
 	const key = pairKey(pair);
-	const known = palette.requirements.some((r) => pairKey(r.pair) === key);
+	const known = palette.requirements.find((r) => pairKey(r.pair) === key);
+	if (known?.minimum === minimum && known.pair[0] === pair[0]) return palette;
 	return {
 		...palette,
 		requirements: known
