@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+amends "hk:/Config.pkl"
 
-import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Builtins.pkl"
+import "hk:/Builtins.pkl"
 
 exclude = List("pnpm-lock.yaml", "mise.lock", "LICENSE.txt")
 

@@ -6,26 +6,8 @@
 		":semanticCommitsDisabled"
 	],
 	"minimumReleaseAge": "3 days",
-	"lockFileMaintenance": { "enabled": true, "minimumReleaseAge": null },
-	"customManagers": [
-		{
-			"customType": "regex",
-			"description": "The hk package that hk.pkl amends",
-			"managerFilePatterns": ["hk.pkl"],
-			"matchStrings": [
-				"jdx/hk/releases/download/v(?<currentValue>[\\d.]+)/hk@[\\d.]+#"
-			],
-			"autoReplaceStringTemplate": "jdx/hk/releases/download/v{{{newValue}}}/hk@{{{newValue}}}#",
-			"depNameTemplate": "jdx/hk",
-			"datasourceTemplate": "github-releases",
-			"extractVersionTemplate": "^v(?<version>.+)$"
-		}
-	],
-	"packageRules": [
-		{
-			"description": "hk and its configuration package belong together",
-			"matchPackageNames": ["hk", "jdx/hk"],
-			"groupName": "hk"
-		}
-	]
+	"lockFileMaintenance": {
+		"enabled": true,
+		"minimumReleaseAge": null
+	}
 }
