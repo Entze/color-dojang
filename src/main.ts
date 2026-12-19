@@ -125,10 +125,12 @@ store.subscribe(forgetLink);
 const [first, ...others] = panels.map(({ element }) => element);
 app.append(notice, first ?? "", editor.element, ...others);
 render();
-linked = store.palette;
-// Screen readers announce changes of an element that they already know.
+const started = store.palette;
+linked = started;
+// Screen readers announce changes of an element that they already know. Another
+// link may have been followed in the meantime, which has a notice of its own.
 requestAnimationFrame(() =>
 	requestAnimationFrame(() => {
-		if (store.palette === linked) notice.textContent = start.news;
+		if (store.palette === started) notice.textContent = start.news;
 	}),
 );

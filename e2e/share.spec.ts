@@ -161,3 +161,28 @@ test("the empty notice takes no space", async ({ page }) => {
 			.evaluate((element) => element.getBoundingClientRect().top);
 	expect(await top(".palette")).toBe(await top("#app"));
 });
+
+test("a link that is followed right after the start keeps its notice", async ({
+	page,
+}) => {
+	const address = await link(page).inputValue();
+	// Holds back all animation frames, as if the browser was very slow.
+	await page.addInitScript(() => {
+		const waiting: FrameRequestCallback[] = [];
+		window.requestAnimationFrame = (callback) => waiting.push(callback);
+		Object.assign(window, {
+			runFrames: () => {
+				for (let next = waiting.shift(); next; next = waiting.shift()) next(0);
+			},
+		});
+	});
+	await page.reload();
+	await page.evaluate((url) => {
+		location.href = url;
+	}, address);
+	await expect(notice(page)).toContainText("was opened from a link.");
+	await page.evaluate(() =>
+		(window as unknown as { runFrames(): void }).runFrames(),
+	);
+	await expect(notice(page)).toContainText("was opened from a link.");
+});
