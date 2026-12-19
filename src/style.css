@@ -217,7 +217,8 @@ input[aria-invalid="true"] {
 	margin: 0;
 }
 
-.contrast {
+.contrast,
+.wide {
 	max-width: none;
 	grid-column: 1 / -1;
 }
@@ -296,4 +297,72 @@ tbody th {
 .new-requirement > div {
 	flex: 1 1 10rem;
 	max-width: 18rem;
+}
+
+.groups {
+	display: grid;
+	gap: 1.5rem;
+	margin-block: 1rem;
+}
+
+.group {
+	min-width: 0;
+	padding-top: 1rem;
+	border-top: 1px solid var(--line);
+}
+
+.group h3 {
+	margin: 0 0 0.5rem;
+	font-size: 1rem;
+}
+
+.group .field {
+	max-width: 32rem;
+}
+
+fieldset {
+	min-width: 0;
+	margin: 0.75rem 0;
+	padding: 0.5rem 0.75rem;
+	border: 1px solid var(--line);
+	border-radius: 0.375rem;
+}
+
+.choices {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem 1.25rem;
+}
+
+.choices label {
+	display: inline-flex;
+	gap: 0.4rem;
+	align-items: center;
+	min-height: 1.75rem;
+}
+
+input[type="checkbox"] {
+	flex: none;
+	width: 1.25rem;
+	height: 1.25rem;
+	accent-color: var(--text);
+}
+
+.group th {
+	min-width: 5rem;
+}
+
+.group td .chip {
+	min-width: 3rem;
+	height: 2rem;
+}
+
+.overlaps {
+	min-width: 9rem;
+	text-align: start;
+	white-space: normal;
+}
+
+.group .scroll {
+	margin-bottom: 0.75rem;
 }

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Put colors into groups and find out which of them overlap for people with color vision deficiency.
+
 ## [0.3.0] - 2026-12-19
 
 ### Added

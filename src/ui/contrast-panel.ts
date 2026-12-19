@@ -232,7 +232,9 @@ export function createContrastPanel(store: Store): Panel {
 		render,
 		focusedIndex: () => focusedChild(list),
 		focus(index) {
-			const buttons = [...rows.values()].map(({ remove }) => remove);
+			const buttons = store.palette.requirements.flatMap(
+				({ pair }) => rows.get(pairKey(pair))?.remove ?? [],
+			);
 			(index === -1 ? add : (buttons[index] ?? buttons.at(-1) ?? add)).focus();
 		},
 	};
