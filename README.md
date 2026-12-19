@@ -8,6 +8,8 @@ Open <https://entze.github.io/color-dojang/>. You can compose a palette from nam
 
 Trial your palette on example widgets and sites. color-dojang assigns the colors to roles such as background, text and accent by their names, and you can change that.
 
+Export the palette as CSS custom properties, SCSS variables or JSON, with coordinates in any of the schemas above.
+
 ## Development
 
 You need [mise](https://mise.jdx.dev/). It installs every other tool.

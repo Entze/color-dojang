@@ -30,9 +30,10 @@ export function simulationFilter(vision: Exclude<Vision, "normal">): string {
 /** The name of the custom property for a color, such as `--accent-2` for “Accent 2”. */
 export function propertyName(name: string): string {
 	const slug = name
+		.normalize("NFC")
 		.trim()
 		.toLowerCase()
-		.replace(/[^\p{L}\p{N}]+/gu, "-")
+		.replace(/[^\p{L}\p{M}\p{N}]+/gu, "-")
 		.replace(/^-|-$/g, "");
 	return `--${slug || "color"}`;
 }
