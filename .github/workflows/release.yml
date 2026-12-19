@@ -52,7 +52,10 @@ jobs:
           next="${REQUESTED:-$(mise run --quiet next-version)}"
           # The requested version was already released by an earlier attempt of this run.
           latest="$(mise run --quiet latest-version)"
-          if [ "$next" = "$latest" ]; then next=""; fi
+          if [ "$next" = "$latest" ]; then
+            echo "::warning::$next is already released, there is nothing new to release"
+            next=""
+          fi
           echo "next=$next" >> "$GITHUB_OUTPUT"
       # Before anything is published, so that a broken build is not released.
       - name: Build
@@ -86,7 +89,8 @@ jobs:
   # "Re-run failed jobs". "Re-run all jobs" finds nothing to release and skips it.
   deploy:
     needs: release
-    if: needs.release.outputs.version != ''
+    # Also if a later step of the release job failed: the version in the output is released.
+    if: ${{ !cancelled() && needs.release.outputs.version != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

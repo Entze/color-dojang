@@ -17,7 +17,13 @@ const changelog = readFileSync("CHANGELOG.md", "utf8");
 const version = latestVersion(changelog);
 if (version !== "0.0.0") {
 	const path = "repos/{owner}/{repo}/releases";
-	const releases = gh(["api", "--paginate", path, "--jq", ".[].tag_name"]);
+	const releases = gh([
+		"api",
+		"--paginate",
+		path,
+		"--jq",
+		".[] | select(.draft | not) | .tag_name",
+	]);
 	if (!releases.split("\n").includes(version)) {
 		gh(
 			[
