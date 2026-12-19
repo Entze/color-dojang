@@ -9,8 +9,9 @@ import {
 	roleProperties,
 } from "../specimen/document.ts";
 import { ROLES, type Role, resolveRoles } from "../specimen/roles.ts";
-import { SPECIMENS } from "../specimen/specimens.ts";
+import { SPECIMENS, type Specimen } from "../specimen/specimens.ts";
 import { el, type Panel, uniqueId } from "./dom.ts";
+import { createLoadForm } from "./load-form.ts";
 import { createSpecimenFrame, FILTERS_FRAME } from "./specimen-frame.ts";
 import { VISION_LABELS } from "./visions.ts";
 
@@ -31,6 +32,15 @@ export function createSpecimenPanel(store: Store): Panel {
 			),
 		);
 	choice.value = "landing";
+	const own = new Option("Your own page", "own");
+	let loaded: Specimen | undefined;
+	const form = createLoadForm((content) => {
+		loaded = { ...content, id: "own", label: "Your own page", kind: "site" };
+		if (!own.isConnected)
+			choice.append(el("optgroup", { label: "Loaded" }, own));
+		choice.value = "own";
+		renderFrames();
+	});
 
 	const selects = new Map<Role, HTMLSelectElement>();
 	const roles = el("div", { className: "roles" });
@@ -60,7 +70,10 @@ export function createSpecimenPanel(store: Store): Panel {
 	const none = el("p", {}, "Choose at least one kind of vision.");
 
 	function renderFrames(): void {
-		const specimen = SPECIMENS.find(({ id }) => id === choice.value);
+		const specimen =
+			choice.value === "own"
+				? loaded
+				: SPECIMENS.find(({ id }) => id === choice.value);
 		if (!specimen) return;
 		const { palette } = store;
 		const properties = new Map([
@@ -80,6 +93,7 @@ export function createSpecimenPanel(store: Store): Panel {
 				);
 		}
 		none.hidden = views.some(({ box }) => box.checked);
+		form.showProperties([...properties.keys()]);
 	}
 
 	function renderRoles(): void {
@@ -109,6 +123,7 @@ export function createSpecimenPanel(store: Store): Panel {
 			el("label", { htmlFor: choice.id }, "Specimen"),
 			choice,
 		),
+		form.element,
 		el("h3", {}, "Roles"),
 		el(
 			"p",
