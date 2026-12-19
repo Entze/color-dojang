@@ -83,6 +83,9 @@ export function buildDocument(
 			: ` style="filter:${simulationFilter(vision)}!important"`;
 	// Otherwise the sheet could end the style element early.
 	const sheet = css.replace(/<\/(?=style)/gi, "<\\/");
+	// Links open a new window unless they name another target, and the sandbox
+	// blocks that. A blocked page in the frame would add an entry to the history.
+	// Chromium does not apply this to links in SVG images.
 	const body = html.replace(/<(link|iframe)(?=[\s/>])/gi, "<removed-$1");
-	return `<!doctype html><html lang="en"${filter}><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${POLICY}"><meta http-equiv="x-dns-prefetch-control" content="off"><meta name="viewport" content="width=device-width"><style>:root{min-height:100vh;forced-color-adjust:none;${variables}}</style><style>${sheet}</style></head><body>${body}</body></html>`;
+	return `<!doctype html><html lang="en"${filter}><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${POLICY}"><meta http-equiv="x-dns-prefetch-control" content="off"><base target="_blank"><meta name="viewport" content="width=device-width"><style>:root{min-height:100vh;forced-color-adjust:none;${variables}}</style><style>${sheet}</style></head><body>${body}</body></html>`;
 }
