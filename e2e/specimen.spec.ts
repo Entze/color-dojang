@@ -103,7 +103,7 @@ test("rapid clicks on a link do not leave the specimen empty", async ({
 }) => {
 	const link = specimen(page).getByRole("link", { name: "Products" });
 	// Browsers pause an isolated frame while it is off screen.
-	await page.locator(".stage").scrollIntoViewIfNeeded();
+	await page.locator(".stage").first().scrollIntoViewIfNeeded();
 	await link.scrollIntoViewIfNeeded();
 	const box = await link.boundingBox();
 	if (!box) throw new Error("the link is not visible");
@@ -133,7 +133,7 @@ test("the focus stays in the specimen when a link is activated", async ({
 	page,
 	browserName,
 }) => {
-	await page.locator(".stage").scrollIntoViewIfNeeded();
+	await page.locator(".stage").first().scrollIntoViewIfNeeded();
 	const link = specimen(page).getByRole("link", { name: "Products" });
 	await link.focus();
 	await page.evaluate(() => {
@@ -159,7 +159,9 @@ test("no specimen is wider than a narrow frame", async ({ page }) => {
 		await choice.selectOption(value);
 		const label = await choice.locator("option:checked").textContent();
 		await expect(
-			page.locator(`iframe[title="Specimen: ${label}"]:not([aria-hidden])`),
+			page.locator(
+				`iframe[title="Specimen: ${label}, Normal"]:not([aria-hidden])`,
+			),
 		).toHaveCount(1);
 		const excess = await specimen(page)
 			.locator("html")

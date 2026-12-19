@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- See the widgets and example sites as people with color vision deficiency see them.
+
 ## [0.5.0] - 2026-12-19
 
 ### Added
