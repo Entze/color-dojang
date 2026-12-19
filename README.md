@@ -10,7 +10,7 @@ Trial your palette on example widgets and sites. color-dojang assigns the colors
 
 Export the palette as CSS custom properties, SCSS variables or JSON, with coordinates in any of the schemas above.
 
-To build a palette one color after another, constrain the next color by its contrast to the others. The color space then shows which colors are available.
+To build a palette one color after another, constrain the next color by its contrast to the others and by how well people with CVD can tell them apart. The color space then shows which colors are available.
 
 Saved palettes stay in your browser. They are not sent to a server.
 

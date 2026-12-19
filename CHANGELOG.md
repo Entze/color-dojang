@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Constrain the next color to those that people with color vision deficiency can tell apart from the others.
+
 ## [0.9.1] - 2026-12-19
 
 ### Fixed
