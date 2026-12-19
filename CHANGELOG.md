@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-19
+
+### Added
+
+- Load an HTML snippet and a CSS sheet as a specimen. Scripts never run, and nothing is loaded from other servers.
+
 ## [0.12.0] - 2026-12-19
 
 ### Added
@@ -94,7 +100,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Select colors by their OKLCH, HWB, HSL, HSV or RGB coordinates or in CSS notation.
 
-[Unreleased]: https://github.com/Entze/color-dojang/compare/0.12.0...HEAD
+[Unreleased]: https://github.com/Entze/color-dojang/compare/0.13.0...HEAD
+[0.13.0]: https://github.com/Entze/color-dojang/compare/0.12.0...0.13.0
 [0.12.0]: https://github.com/Entze/color-dojang/compare/0.11.1...0.12.0
 [0.11.1]: https://github.com/Entze/color-dojang/compare/0.11.0...0.11.1
 [0.11.0]: https://github.com/Entze/color-dojang/compare/0.10.0...0.11.0

@@ -6,6 +6,9 @@
 		":semanticCommitsDisabled"
 	],
 	"minimumReleaseAge": "3 days",
+	"automerge": true,
+	"automergeStrategy": "merge-commit",
+	"platformAutomerge": false,
 	"lockFileMaintenance": {
 		"enabled": true,
 		"minimumReleaseAge": null

@@ -56,6 +56,7 @@ color-dojang (色彩道場) is a web application, hosted on GitHub Pages, where 
 
 - Never commit on `main`. hk's `no-commit-to-branch` builtin enforces this. Turn it off only with hk's `release` profile, and only to release.
 - Change `main` by merging pull requests with merge commits. You may merge your own pull requests.
+- Renovate merges its own pull requests as soon as the checks pass. The rules for pull requests don't apply to them.
 - A pull request is a draft as long as the acceptance criteria of its USC are not met.
 - Before a pull request leaves draft, have a subagent that didn't write the code review it and confirm that the acceptance criteria are met.
 - Pull request titles follow the rules for commit headers.
