@@ -11,10 +11,19 @@ export default defineConfig({
 	forbidOnly: Boolean(process.env["CI"]),
 	reporter: "list",
 	use: {
-		...devices["Desktop Chrome"],
 		baseURL: url,
 		trace: "retain-on-failure",
 	},
+	// Firefox and WebKit need system libraries that not every machine has.
+	projects: [
+		{ name: "chromium", use: devices["Desktop Chrome"] },
+		...(process.env["CI"]
+			? [
+					{ name: "firefox", use: devices["Desktop Firefox"] },
+					{ name: "webkit", use: devices["Desktop Safari"] },
+				]
+			: []),
+	],
 	webServer: {
 		command: `pnpm exec vite preview --port ${port} --strictPort`,
 		url,
