@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
 	type Coordinates,
+	convertCoordinates,
 	fromCoordinates,
 	type Hex,
 	isDisplayable,
-	isDisplayableText,
 	parseColor,
 	SCHEMAS,
 	type SchemaId,
@@ -15,7 +15,7 @@ import { el, uniqueId } from "./dom.ts";
 const MOVED =
 	"sRGB does not contain this color. The nearest displayable color is selected.";
 const NOT_A_COLOR =
-	"This is not an opaque CSS color. Try #2f6f5e, teal or oklch(50% 0.08 170).";
+	"This cannot be read as an opaque color. Try #2f6f5e, teal or oklch(50% 0.08 170).";
 
 export interface ColorEditor {
 	readonly element: HTMLElement;
@@ -52,15 +52,23 @@ export function createColorEditor(
 
 	let inputs: { range: HTMLInputElement; number: HTMLInputElement }[] = [];
 
+	/** Leaves an unchanged message alone, so that it is not announced again. */
+	function tell(news: string): void {
+		if (message.textContent !== news) message.textContent = news;
+	}
+
 	function buildFields(): void {
-		inputs = SCHEMAS[schema].coordinates.map(({ max, step }, i) => {
+		inputs = SCHEMAS[schema].coordinates.map(({ label, max, step }, i) => {
 			const shared = { min: "0", max: String(max), step: String(step) };
 			const range = el("input", { type: "range", ...shared });
 			const number = el("input", { type: "number", ...shared });
 			range.addEventListener("input", () => edit(i, range.valueAsNumber));
 			number.addEventListener("input", () => {
-				if (!Number.isNaN(number.valueAsNumber))
-					edit(i, Math.min(max, Math.max(0, number.valueAsNumber)), number);
+				const entered = number.valueAsNumber;
+				if (Number.isNaN(entered)) return;
+				const value = Math.min(max, Math.max(0, entered));
+				edit(i, value, number);
+				if (value !== entered) tell(`${label} ranges from 0 to ${max}.`);
 			});
 			number.addEventListener("change", () => renderValues());
 			return { range, number };
@@ -87,7 +95,7 @@ export function createColorEditor(
 			i === index ? value : old,
 		) as unknown as Coordinates;
 		color = fromCoordinates(values, schema);
-		message.textContent = isDisplayable(values, schema) ? "" : MOVED;
+		tell(isDisplayable(values, schema) ? "" : MOVED);
 		text.removeAttribute("aria-invalid");
 		text.value = color;
 		renderValues(source);
@@ -112,25 +120,28 @@ export function createColorEditor(
 		values = toCoordinates(color, schema);
 		text.value = color;
 		text.removeAttribute("aria-invalid");
-		message.textContent = "";
+		tell("");
 		renderValues();
 	}
 
 	select.addEventListener("change", () => {
-		schema = select.value as SchemaId;
+		const next = select.value as SchemaId;
+		const converted = convertCoordinates(values, schema, next);
+		schema = next;
 		buildFields();
 		show(color);
+		values = converted;
+		renderValues();
 	});
 	text.addEventListener("change", () => {
-		const entered = text.value;
-		const parsed = parseColor(entered);
+		const parsed = parseColor(text.value);
 		if (parsed === undefined) {
 			text.setAttribute("aria-invalid", "true");
-			message.textContent = NOT_A_COLOR;
+			tell(NOT_A_COLOR);
 			return;
 		}
-		show(parsed);
-		if (!isDisplayableText(entered)) message.textContent = MOVED;
+		show(parsed.color);
+		if (parsed.moved) tell(MOVED);
 		onChange(color);
 	});
 

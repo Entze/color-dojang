@@ -10,7 +10,7 @@ A color that meets all constraints on the next color.
 
 ## Color
 
-An opaque color in the sRGB gamut.
+An opaque color. The colors of a palette always lie in the sRGB gamut.
 
 ## Color Difference
 

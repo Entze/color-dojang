@@ -2,8 +2,6 @@
 
 Explore and create beautiful, functional and barrier-free color palettes in your browser.
 
-color-dojang shows you the contrast between the colors of a palette and how people with color vision deficiency (CVD) see them.
-
 ## Usage
 
 Open <https://entze.github.io/color-dojang/>. You can select colors by their OKLCH, HWB, HSL, HSV or RGB coordinates or in CSS notation.

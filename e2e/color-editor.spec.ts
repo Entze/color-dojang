@@ -76,7 +76,7 @@ test("CSS notation is accepted, and other text is explained", async ({
 	await css.fill("nonsense");
 	await css.press("Enter");
 	await expect(page.getByRole("status")).toContainText(
-		"not an opaque CSS color",
+		"cannot be read as an opaque color",
 	);
 	await expect(page.locator(".swatch")).toHaveCSS(
 		"background-color",
@@ -119,4 +119,30 @@ test("the source code is linked and narrow screens do not scroll sideways", asyn
 			() => document.documentElement.scrollWidth <= window.innerWidth,
 		),
 	).toBe(true);
+});
+
+test("numbers outside of the range are limited and explained", async ({
+	page,
+}) => {
+	await page.getByLabel("Coordinate schema").selectOption("RGB");
+	const red = page.getByRole("spinbutton", { name: "Red" });
+	await red.fill("300");
+	await expect(page.getByRole("status")).toHaveText(
+		"Red ranges from 0 to 255.",
+	);
+	await red.blur();
+	await expect(red).toHaveValue("255");
+	await red.fill("200");
+	await expect(page.getByRole("status")).toBeEmpty();
+});
+
+test("a gray keeps its hue when the schema changes", async ({ page }) => {
+	const schema = page.getByLabel("Coordinate schema");
+	await schema.selectOption("HSL");
+	await page.getByRole("spinbutton", { name: "Hue" }).fill("164");
+	await page.getByRole("spinbutton", { name: "Saturation" }).fill("0");
+	await schema.selectOption("HSV");
+	await expect(page.getByRole("spinbutton", { name: "Hue" })).toHaveValue(
+		"164",
+	);
 });

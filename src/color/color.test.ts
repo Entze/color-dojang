@@ -10,10 +10,10 @@ import {
 	weakestDifference,
 } from "./metrics.ts";
 import {
+	convertCoordinates,
 	fromCoordinates,
 	type Hex,
 	isDisplayable,
-	isDisplayableText,
 	parseColor,
 	SCHEMAS,
 	type SchemaId,
@@ -65,8 +65,6 @@ describe("displayable colors", () => {
 			for (const color of samples)
 				expect(isDisplayable(toCoordinates(color, id), id)).toBe(true);
 		expect(isDisplayable([70, 0.33, 150], "oklch")).toBe(false);
-		expect(isDisplayableText("red")).toBe(true);
-		expect(isDisplayableText("color(display-p3 0 1 0)")).toBe(false);
 	});
 });
 
@@ -75,10 +73,40 @@ describe("parseColor", () => {
 		["#ABC", "#aabbcc"],
 		[" rebeccapurple ", "#663399"],
 		["hsl(120 100% 25%)", "#008000"],
-		["nonsense", undefined],
-		["#ff000080", undefined],
-	])("reads %j as %s", (text, expected) => {
-		expect(parseColor(text)).toBe(expected);
+		["hsl(120 150% 50%)", "#00ff00"],
+		["rgb(300 0 0)", "#ff0000"],
+		["rgba(255, 0, 0, 1)", "#ff0000"],
+		["rgb(none 128 0)", "#008000"],
+		["OKLCH(100% 0 0)", "#ffffff"],
+		["oklch(150% 0 0)", "#ffffff"],
+	])("reads %j as %s", (text, color) => {
+		expect(parseColor(text)).toEqual({ color, moved: false });
+	});
+
+	it.each(["nonsense", "", "bad", "123", "#ff000080", "rgb(255 0 0 / none)"])(
+		"does not accept %j",
+		(text) => {
+			expect(parseColor(text)).toBeUndefined();
+		},
+	);
+
+	it("says when a color had to be moved into sRGB", () => {
+		expect(parseColor("color(display-p3 0 1 0)")?.moved).toBe(true);
+		expect(parseColor("color(srgb 1.5 0 0)")?.moved).toBe(true);
+	});
+});
+
+describe("convertCoordinates", () => {
+	it("keeps the hue of a gray", () => {
+		const hsv = convertCoordinates([164, 0, 50], "hsl", "hsv");
+		expect(hsv[0]).toBeCloseTo(164, 0);
+		expect(hsv[1]).toBe(0);
+		const oklch = convertCoordinates([164, 0, 50], "hsl", "oklch");
+		expect(oklch[2]).toBeGreaterThan(130);
+		expect(oklch[2]).toBeLessThan(190);
+		expect(convertCoordinates([164, 0, 50], "hsl", "rgb")).toEqual([
+			128, 128, 128,
+		]);
 	});
 });
 
