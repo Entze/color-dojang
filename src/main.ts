@@ -9,6 +9,7 @@ import { el, keepFocus } from "./ui/dom.ts";
 import { createExportPanel } from "./ui/export-panel.ts";
 import { createGroupsPanel } from "./ui/groups-panel.ts";
 import { createLibraryPanel } from "./ui/library-panel.ts";
+import { createNavigation } from "./ui/navigation.ts";
 import { createNextColorPanel } from "./ui/next-color-panel.ts";
 import { createPalettePanel } from "./ui/palette-panel.ts";
 import { createSharePanel } from "./ui/share-panel.ts";
@@ -22,6 +23,8 @@ notice.setAttribute("role", "status");
 /** The palette that the notice and the address are about. */
 let linked: Palette | undefined;
 let opening = false;
+/** What the notice says, or will say as soon as the start is over. */
+let news = "";
 
 /** Reads the palette in the address, if there is one, and says what to tell the user. */
 function readAddress(): { palette?: Palette; news: string } {
@@ -41,7 +44,7 @@ const store = start.palette
 	: new Store({ ...EXAMPLE, key: newKey() }, "c3");
 // The user followed another link in the same tab. Undo leads back.
 window.addEventListener("hashchange", () => {
-	const { palette, news } = readAddress();
+	const { palette, news: found } = readAddress();
 	opening = true;
 	// An unfinished edit belongs to the palette that is still open.
 	if (document.activeElement instanceof HTMLElement)
@@ -49,6 +52,7 @@ window.addEventListener("hashchange", () => {
 	if (palette) store.change(palette);
 	opening = false;
 	linked = store.palette;
+	news = found;
 	notice.textContent = news;
 });
 
@@ -56,23 +60,32 @@ window.addEventListener("hashchange", () => {
 function forgetLink(): void {
 	if (opening || store.palette === linked) return;
 	linked = store.palette;
-	notice.textContent = "";
+	news = "";
+	notice.textContent = news;
 	if (readLink(location.hash, "") !== "none")
 		history.replaceState(null, "", location.pathname + location.search);
 }
 let shown: string | undefined;
 
 const palettePanel = createPalettePanel(store);
-const panels = [
-	palettePanel,
-	createContrastPanel(store),
-	createGroupsPanel(store),
-	createSpecimenPanel(store),
-	createLibraryPanel(store, new Library(() => localStorage)),
-	createNextColorPanel(store),
-	createExportPanel(store),
-	createSharePanel(store),
-];
+// In the order in which a palette is made.
+const parts = [
+	["Palette", palettePanel],
+	["Next color", createNextColorPanel(store)],
+	["Contrast", createContrastPanel(store)],
+	["Groups", createGroupsPanel(store)],
+	["Trial", createSpecimenPanel(store)],
+	[
+		"Saved palettes",
+		createLibraryPanel(store, new Library(() => localStorage)),
+	],
+	["Export", createExportPanel(store)],
+	["Share", createSharePanel(store)],
+] as const;
+const panels = parts.map(([, panel]) => panel);
+const navigation = createNavigation(
+	parts.map(([label, { element }]) => [label, element]),
+);
 const editor = createColorEditor("#2f6f5e", (color) => {
 	if (store.selected)
 		store.change(recolor(store.palette, store.selected, color), store.selected);
@@ -123,12 +136,15 @@ function render(): void {
 store.subscribe(render);
 store.subscribe(forgetLink);
 const [first, ...others] = panels.map(({ element }) => element);
+app.before(navigation);
 app.append(notice, first ?? "", editor.element, ...others);
 render();
 linked = store.palette;
-// Screen readers announce changes of an element that they already know.
+news = start.news;
+// Screen readers announce changes of an element that they already know. The news
+// may be different by then, for example if another link was followed.
 requestAnimationFrame(() =>
 	requestAnimationFrame(() => {
-		if (store.palette === linked) notice.textContent = start.news;
+		if (notice.textContent !== news) notice.textContent = news;
 	}),
 );

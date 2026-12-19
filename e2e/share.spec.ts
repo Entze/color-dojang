@@ -161,3 +161,58 @@ test("the empty notice takes no space", async ({ page }) => {
 			.evaluate((element) => element.getBoundingClientRect().top);
 	expect(await top(".palette")).toBe(await top("#app"));
 });
+
+/** Holds back all animation frames, as if the browser was very slow. */
+async function holdFrames(page: Page): Promise<void> {
+	await page.addInitScript(() => {
+		const waiting: FrameRequestCallback[] = [];
+		window.requestAnimationFrame = (callback) => waiting.push(callback);
+		Object.assign(window, {
+			runFrames: () => {
+				for (let next = waiting.shift(); next; next = waiting.shift()) next(0);
+			},
+		});
+	});
+	await page.reload();
+}
+const runFrames = (page: Page) =>
+	page.evaluate(() => (window as unknown as { runFrames(): void }).runFrames());
+const follow = (page: Page, address: string) =>
+	page.evaluate((url) => {
+		location.href = url;
+	}, address);
+
+for (const [name, cut, text] of [
+	["a link", 0, "was opened from a link."],
+	["a damaged link", 20, "cannot be read"],
+] as const)
+	test(`${name} that is followed right after the start keeps its notice`, async ({
+		page,
+	}) => {
+		const address = await link(page).inputValue();
+		await holdFrames(page);
+		await follow(page, address.slice(0, address.length - cut));
+		await expect(notice(page)).toContainText(text);
+		await runFrames(page);
+		await expect(notice(page)).toContainText(text);
+	});
+
+test("the notice of the start does not return after it was outdated early", async ({
+	page,
+}) => {
+	const address = await link(page).inputValue();
+	// The address loses the link.
+	await page.goto(address);
+	await holdFrames(page);
+	await follow(page, "#");
+	await expect.poll(() => new URL(page.url()).hash).toBe("");
+	await runFrames(page);
+	await expect(notice(page)).toBeEmpty();
+	// The palette is changed, and the change is undone.
+	await page.goto(address);
+	await page.reload();
+	await page.getByRole("button", { name: "Add color" }).click();
+	await page.getByRole("button", { name: "Undo" }).click();
+	await runFrames(page);
+	await expect(notice(page)).toBeEmpty();
+});

@@ -356,6 +356,11 @@ input[type="checkbox"] {
 	min-width: 5rem;
 }
 
+/* Wide enough for the words, so that they are not broken. */
+.group tbody th {
+	min-width: 6.5rem;
+}
+
 .group td .chip {
 	min-width: 3rem;
 	height: 2rem;
@@ -512,6 +517,48 @@ canvas {
 	position: absolute;
 	padding: 0;
 	border: 0;
+}
+
+.parts {
+	z-index: 1;
+	margin-bottom: 1.5rem;
+	background: var(--surface);
+}
+
+.parts ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 1.25rem;
+	margin: 0;
+	padding: 0.5rem 0;
+	list-style: none;
+}
+
+.parts a {
+	display: inline-block;
+	padding-block: 0.375rem;
+}
+
+/* A bar that stays visible would cover too much of a small screen. */
+@media (min-width: 48rem) and (min-height: 30rem) {
+	.parts {
+		position: sticky;
+		top: 0;
+		border-bottom: 1px solid var(--line);
+	}
+
+	/* Also when the browser scrolls to a focused control. */
+	html {
+		scroll-padding-top: calc(var(--parts-height, 3.5rem) + 1rem);
+	}
+}
+
+h2:focus {
+	outline: none;
+}
+
+h2:focus-visible {
+	outline: 3px solid var(--focus);
 }
 
 summary {
