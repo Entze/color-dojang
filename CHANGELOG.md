@@ -6,4 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Select colors by their OKLCH, HWB, HSL, HSV or RGB coordinates or in CSS notation.
+
 [Unreleased]: https://github.com/Entze/color-dojang/commits/main

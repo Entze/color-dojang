@@ -24,3 +24,16 @@ run = "hk run fix --all"
 [tasks.test]
 description = "Run the unit tests"
 run = "pnpm exec vitest run"
+
+[tasks.dev]
+description = "Serve the application and reload it on changes"
+run = "pnpm exec vite"
+
+[tasks.build]
+description = "Build the application into dist/"
+run = "pnpm exec vite build"
+
+[tasks.e2e]
+description = "Test the built application in a browser"
+depends = ["build"]
+run = "pnpm exec playwright test"

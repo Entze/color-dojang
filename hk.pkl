@@ -37,6 +37,11 @@ steps {
   }
   ["check-merge-conflict"] = Builtins.check_merge_conflict
   ["detect-private-key"] = Builtins.detect_private_key
+  ["e2e"] {
+    glob = List("index.html", "src/**", "e2e/**", "*.config.ts", "package.json", "pnpm-lock.yaml")
+    profiles = List("slow")
+    check = "mise run e2e"
+  }
   ["license-headers"] {
     glob =
       List(
