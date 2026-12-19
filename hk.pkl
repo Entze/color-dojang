@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+
+import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Builtins.pkl"
+
+exclude = List("pnpm-lock.yaml", "mise.lock", "LICENSE.txt")
+
+steps {
+  ["biome"] = (Builtins.biome) {
+    glob = List("**/*.js", "**/*.ts", "**/*.json", "**/*.css")
+  }
+  ["check-merge-conflict"] = Builtins.check_merge_conflict
+  ["detect-private-key"] = Builtins.detect_private_key
+  ["jactionlint"] = Builtins.jactionlint
+  ["license-headers"] {
+    glob = List("**/*.ts", "**/*.js", "**/*.css", "**/*.html", "**/*.pkl", "**/*.yml", "mise.toml")
+    exclude = List("pnpm-lock.yaml", "pnpm-workspace.yaml")
+    check = "mise run license-headers {{files}}"
+  }
+  ["mise"] = Builtins.mise
+  ["newlines"] = Builtins.newlines
+  ["pkl-format"] = Builtins.pkl_format
+  ["test"] {
+    glob = List("src/**", "tooling/**", "package.json", "pnpm-lock.yaml")
+    check = "mise run test"
+  }
+  ["tickets"] {
+    glob = List("minerva/**/*.md", "tooling/tickets.ts", "mise-tasks/tickets.ts")
+    check = "mise run tickets"
+  }
+  ["trailing-whitespace"] = Builtins.trailing_whitespace
+  ["tsc"] = (Builtins.tsc) {
+    prefix = "pnpm exec"
+  }
+  ["typos"] = Builtins.typos
+  ["zizmor"] = Builtins.zizmor
+}
+
+hooks {
+  ["pre-commit"] {
+    fix = true
+    stash = "git"
+    steps {
+      ["no-commit-to-branch"] = (Builtins.no_commit_to_branch) {
+        profiles = List("!release")
+      }
+    }
+  }
+  ["commit-msg"] {
+    steps {
+      ["commit-message"] {
+        check = "mise run commit-message {{commit_msg_file}}"
+      }
+    }
+  }
+}
