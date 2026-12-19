@@ -148,8 +148,6 @@ test("dark colors are as precise as all others", async ({
 	page,
 	browserName,
 }) => {
-	// Includes the brightest channels for every level of light in adr/0009, where
-	// results are cut off if the filter leaves too little room for the matrix.
 	const channels = [0, 6, 13, 23, 45, 62, 64, 71, 90, 122, 125];
 	const colors = channels.flatMap((r) =>
 		channels.flatMap((g) =>
@@ -159,6 +157,9 @@ test("dark colors are as precise as all others", async ({
 			}),
 		),
 	);
+	// The matrix makes these brighter. They are cut off if the filter of adr/0009
+	// leaves no room for that.
+	colors.push("#464600", "#888800");
 	const content = {
 		html: colors.map((c) => `<i style="background:${c}"></i>`).join(""),
 		css: "body{margin:0;display:flex;flex-wrap:wrap}i{width:5px;height:5px}",
