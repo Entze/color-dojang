@@ -9,6 +9,7 @@ import { el, keepFocus } from "./ui/dom.ts";
 import { createExportPanel } from "./ui/export-panel.ts";
 import { createGroupsPanel } from "./ui/groups-panel.ts";
 import { createLibraryPanel } from "./ui/library-panel.ts";
+import { createNavigation } from "./ui/navigation.ts";
 import { createNextColorPanel } from "./ui/next-color-panel.ts";
 import { createPalettePanel } from "./ui/palette-panel.ts";
 import { createSharePanel } from "./ui/share-panel.ts";
@@ -63,16 +64,24 @@ function forgetLink(): void {
 let shown: string | undefined;
 
 const palettePanel = createPalettePanel(store);
-const panels = [
-	palettePanel,
-	createContrastPanel(store),
-	createGroupsPanel(store),
-	createSpecimenPanel(store),
-	createLibraryPanel(store, new Library(() => localStorage)),
-	createNextColorPanel(store),
-	createExportPanel(store),
-	createSharePanel(store),
-];
+// In the order in which a palette is made.
+const parts = [
+	["Palette", palettePanel],
+	["Next color", createNextColorPanel(store)],
+	["Contrast", createContrastPanel(store)],
+	["Groups", createGroupsPanel(store)],
+	["Trial", createSpecimenPanel(store)],
+	[
+		"Saved palettes",
+		createLibraryPanel(store, new Library(() => localStorage)),
+	],
+	["Export", createExportPanel(store)],
+	["Share", createSharePanel(store)],
+] as const;
+const panels = parts.map(([, panel]) => panel);
+const navigation = createNavigation(
+	parts.map(([label, { element }]) => [label, element]),
+);
 const editor = createColorEditor("#2f6f5e", (color) => {
 	if (store.selected)
 		store.change(recolor(store.palette, store.selected, color), store.selected);
@@ -123,6 +132,7 @@ function render(): void {
 store.subscribe(render);
 store.subscribe(forgetLink);
 const [first, ...others] = panels.map(({ element }) => element);
+app.before(navigation);
 app.append(notice, first ?? "", editor.element, ...others);
 render();
 linked = store.palette;
