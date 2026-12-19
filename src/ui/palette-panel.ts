@@ -151,13 +151,13 @@ export function createPalettePanel(store: Store): PalettePanel {
 		setInert(redo, store.redoCount === 0);
 	}
 
-	// A text field has its own undo while it holds an edit. A number field always
-	// does, and passes every change on at once.
+	// A field has its own undo while it holds an edit that was not accepted yet.
 	document.addEventListener("keydown", (event) => {
 		const target = event.target;
 		if (
 			target instanceof HTMLInputElement &&
-			(target.type === "number" || (target.type === "text" && isEdited(target)))
+			["text", "number"].includes(target.type) &&
+			isEdited(target)
 		)
 			return;
 		if (event.altKey || !(event.ctrlKey || event.metaKey)) return;

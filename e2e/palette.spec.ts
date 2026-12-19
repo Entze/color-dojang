@@ -181,3 +181,34 @@ test("a rejected name does not move the buttons or widen the page", async ({
 		),
 	).toBe(true);
 });
+
+test("accepted texts and a drag are undone separately", async ({ page }) => {
+	const css = page.getByLabel("CSS color");
+	for (const color of ["#111111", "#eeeeee"]) {
+		await css.fill(color);
+		await css.press("Enter");
+	}
+	await page.keyboard.press("Control+z");
+	await expect(css).toHaveValue("#111111");
+	await page.keyboard.press("Control+z");
+	await expect(css).toHaveValue("#2f6f5e");
+
+	const hue = page.getByRole("slider", { name: "Hue" });
+	await hue.click({ position: { x: 40, y: 10 } });
+	await expect(css).not.toHaveValue("#2f6f5e");
+	const dragged = await css.inputValue();
+	for (let i = 0; i < 3; i++) await page.keyboard.press("PageUp");
+	await expect(css).not.toHaveValue(dragged);
+	await page.keyboard.press("Control+z");
+	await expect(css).toHaveValue(dragged);
+});
+
+test("an accepted number is undone by the palette", async ({ page }) => {
+	const hue = page.getByRole("spinbutton", { name: "Hue" });
+	const before = await hue.inputValue();
+	await hue.fill("200");
+	await hue.press("Enter");
+	await hue.press("Control+z");
+	await expect(hue).toHaveValue(before);
+	await expect(page.getByLabel("CSS color")).toHaveValue("#2f6f5e");
+});

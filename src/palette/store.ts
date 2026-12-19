@@ -5,6 +5,8 @@ import type { Palette } from "./palette.ts";
 interface State {
 	readonly palette: Palette;
 	readonly selected: string | undefined;
+	/** What was selected right after the change that led to this state. */
+	readonly changed: string | undefined;
 }
 
 /**
@@ -16,7 +18,7 @@ export class Store {
 	readonly #history: History<State>;
 
 	constructor(palette: Palette, selected = palette.colors[0]?.id) {
-		this.#history = new History({ palette, selected });
+		this.#history = new History({ palette, selected, changed: selected });
 	}
 
 	get palette(): Palette {
@@ -45,11 +47,11 @@ export class Store {
 			const index = this.palette.colors.findIndex(({ id }) => id === next);
 			next = (colors[index] ?? colors.at(-1))?.id;
 		}
-		this.#history.update({ palette, selected: next }, key);
+		this.#history.update({ palette, selected: next, changed: next }, key);
 	}
 
 	select(selected: string): void {
-		this.#history.replace({ palette: this.palette, selected });
+		this.#history.replace({ ...this.#history.state, selected });
 	}
 
 	seal(): void {
@@ -57,7 +59,9 @@ export class Store {
 	}
 
 	undo(): void {
-		this.#history.undo();
+		// Redo has to return to the color that it changes, whatever was selected since.
+		const { state } = this.#history;
+		this.#history.undo({ ...state, selected: state.changed });
 	}
 
 	redo(): void {

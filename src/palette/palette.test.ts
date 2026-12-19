@@ -125,6 +125,16 @@ describe("Store", () => {
 		expect(store.selected).toBe(id);
 	});
 
+	it("redoes with the color that was changed", () => {
+		const store = new Store(EXAMPLE, "c3");
+		store.change(recolor(store.palette, "c3", "#000000"));
+		store.select("c4");
+		store.undo();
+		expect(store.selected).toBe("c3");
+		store.redo();
+		expect(store.selected).toBe("c3");
+	});
+
 	it("selects without a step and keeps what can be redone", () => {
 		const store = new Store(EXAMPLE);
 		store.change(recolor(store.palette, "c1", "#000000"));

@@ -121,7 +121,7 @@ export function createColorEditor(
 			const input = inputs[i];
 			if (!input) return;
 			input.range.value = value;
-			if (input.number !== except) input.number.value = value;
+			if (input.number !== except) setText(input.number, value);
 		});
 	}
 

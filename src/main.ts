@@ -16,10 +16,22 @@ const editor = createColorEditor("#2f6f5e", (color) => {
 	if (store.selected)
 		store.change(recolor(store.palette, store.selected, color), store.selected);
 });
-// The steps of one drag, or of one visit with the keyboard, are undone together.
-// The change event is of no use here: it fires for every key that moves a slider.
-for (const type of ["pointerdown", "focusout"])
-	editor.element.addEventListener(type, () => store.seal());
+// The steps of one drag, or of successive keys in one field, are undone together.
+let dragging = false;
+editor.element.addEventListener("pointerdown", () => {
+	store.seal();
+	dragging = true;
+});
+editor.element.addEventListener("focusout", () => store.seal());
+editor.element.addEventListener("change", ({ target }) => {
+	// This event also fires for every key that moves a slider, which ends nothing.
+	if (
+		dragging ||
+		(target instanceof HTMLInputElement && target.type === "text")
+	)
+		store.seal();
+	dragging = false;
+});
 
 function renderEditor(): void {
 	const color = store.palette.colors.find(({ id }) => id === store.selected);

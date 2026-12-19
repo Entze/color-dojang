@@ -54,7 +54,10 @@ export class History<T> {
 		this.#openKey = undefined;
 	}
 
-	undo(): void {
+	/** Returns to the previous state. Redo leads to the given one. */
+	undo(current: T = this.#present): void {
+		if (this.#past.length === 0) return;
+		this.#present = current;
 		this.#travel(this.#past, this.#future);
 	}
 
