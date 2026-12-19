@@ -61,27 +61,28 @@ function tableStep(
 /**
  * Like `simulationFilter`, but precise in engines that calculate linear light
  * with 8 bits per channel. Dark colors are calculated again with more light, and
- * that result covers the others wherever no channel is cut off by it.
+ * that result covers the others wherever no channel is cut off by it. Only for
+ * frames with an opaque background, because translucent results would add up.
  * See adr/0009.
  */
 export function preciseSimulationFilter(vision: Deficiency): string {
-	const simulated = (scale: number) =>
-		`<feComponentTransfer in="SourceGraphic">${tableStep("RGB", (value) => scale * toLinear(value))}</feComponentTransfer>${matrixStep(vision)}<feComponentTransfer result="scaled">${tableStep("RGB", (light) => fromLinear(light / scale))}</feComponentTransfer>`;
-	const covering = DARK_SCALES.map((scale) => {
-		// Opaque where the channel is not cut off.
-		const isDark = tableStep("A", (value) =>
-			scale * toLinear(value) <= 1 ? 1 : 0,
-		);
-		const cuts = ["1 0 0", "0 1 0", "0 0 1"].map(
-			(channel) =>
-				`<feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 ${channel} 0 0"/><feComponentTransfer result="mask">${isDark}</feComponentTransfer><feComposite in="scaled" in2="mask" operator="in" result="scaled"/>`,
-		);
-		return `${simulated(scale)}${cuts.join("")}<feComposite in="scaled" in2="total" operator="over" result="total"/>`;
-	});
-	return filterAddress(
-		"sRGB",
-		`${simulated(1)}<feOffset result="total"/>${covering.join("")}`,
+	const simulated = (scale: number, result: string) =>
+		`<feComponentTransfer in="SourceGraphic">${tableStep("RGB", (value) => scale * toLinear(value))}</feComponentTransfer>${matrixStep(vision)}<feComponentTransfer result="${result}">${tableStep("RGB", (light) => fromLinear(light / scale))}</feComponentTransfer>`;
+	// The matrix can make a channel brighter than all channels were before.
+	const gain = Math.max(
+		...CVD_MATRICES[vision].map((row) =>
+			row.reduce((sum, factor) => sum + Math.max(0, factor), 0),
+		),
 	);
+	const covering = DARK_SCALES.map((scale) => {
+		// 1 where the channel is cut off, before or after the matrix. The pixel is
+		// transparent if that is true for any of its channels.
+		const isCut = tableStep("RGB", (value) =>
+			scale * gain * toLinear(value) > 1 ? 1 : 0,
+		);
+		return `${simulated(scale, "scaled")}<feComponentTransfer in="SourceGraphic">${isCut}</feComponentTransfer><feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1 -1 -1 0 1" result="mask"/><feComposite in="scaled" in2="mask" operator="in"/><feComposite in2="total" operator="over" result="total"/>`;
+	});
+	return filterAddress("sRGB", `${simulated(1, "total")}${covering.join("")}`);
 }
 
 /** The name of the custom property for a color, such as `--accent-2` for “Accent 2”. */

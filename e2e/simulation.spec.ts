@@ -105,7 +105,7 @@ async function showProbe(
 				const frame = document.createElement("iframe");
 				frame.id = "probe";
 				frame.setAttribute("sandbox", "");
-				frame.style.cssText = "border:0;width:300px;height:100px";
+				frame.style.cssText = "border:0;width:300px;height:200px";
 				frame.style.filter = filter;
 				frame.onload = () => done();
 				frame.srcdoc = html;
@@ -144,11 +144,13 @@ test("the simulation covers images, gradients and the page itself", async ({
 	}
 });
 
-test("very dark colors are as precise as all others", async ({
+test("dark colors are as precise as all others", async ({
 	page,
 	browserName,
 }) => {
-	const channels = [0, 6, 13, 23, 45, 71];
+	// Includes the brightest channels for every level of light in adr/0009, where
+	// results are cut off if the filter leaves too little room for the matrix.
+	const channels = [0, 6, 13, 23, 45, 62, 64, 71, 90, 122, 125];
 	const colors = channels.flatMap((r) =>
 		channels.flatMap((g) =>
 			channels.map((b) => {
@@ -159,14 +161,14 @@ test("very dark colors are as precise as all others", async ({
 	);
 	const content = {
 		html: colors.map((c) => `<i style="background:${c}"></i>`).join(""),
-		css: "body{margin:0;display:flex;flex-wrap:wrap}i{width:10px;height:10px}",
+		css: "body{margin:0;display:flex;flex-wrap:wrap}i{width:5px;height:5px}",
 	};
 	await page.goto("./");
 	for (const vision of CVD) {
 		const seen = await pixels(
 			page,
 			await showProbe(page, browserName, content, vision),
-			colors.map((_, i) => [(i % 30) * 10 + 5, Math.floor(i / 30) * 10 + 5]),
+			colors.map((_, i) => [(i % 60) * 5 + 2, Math.floor(i / 60) * 5 + 2]),
 		);
 		for (const [i, color] of colors.entries()) {
 			const digits = (seen[i] ?? [])
