@@ -1,0 +1,23 @@
+{
+	"name": "color-dojang",
+	"version": "0.0.0",
+	"description": "Explore and create beautiful, functional and barrier-free color palettes.",
+	"license": "AGPL-3.0-or-later",
+	"private": true,
+	"type": "module",
+	"homepage": "https://entze.github.io/color-dojang/",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/Entze/color-dojang.git"
+	},
+	"bugs": "https://github.com/Entze/color-dojang/issues",
+	"devDependencies": {
+		"@axe-core/playwright": "^4.14.1",
+		"@playwright/test": "^1.66.1",
+		"@types/node": "^26.6.12",
+		"typescript": "^7.1.2",
+		"vite": "^8.4.4",
+		"vitest": "^5.1.2",
+		"yaml": "^2.9.1"
+	}
+}

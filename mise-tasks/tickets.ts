@@ -1,0 +1,39 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//MISE description="Validate the tickets and the glossary against minerva/PRIMER.md"
+import { execFileSync } from "node:child_process";
+import { globSync, readFileSync } from "node:fs";
+import { validate } from "../tooling/tickets.ts";
+
+function git(...args: string[]): string | undefined {
+	try {
+		return execFileSync("git", args, {
+			encoding: "utf8",
+			stdio: ["ignore", "pipe", "ignore"],
+		});
+	} catch {
+		return undefined;
+	}
+}
+
+/** Reads minerva/ at the commit where the branch left main. */
+function readBase(): Map<string, string> | undefined {
+	const commit = git("merge-base", "origin/main", "HEAD")?.trim();
+	if (!commit) return undefined;
+	const list = git("ls-tree", "-r", "--name-only", "-z", commit, "minerva/");
+	const files = (list ?? "").split("\0").filter((f) => f.endsWith(".md"));
+	return new Map(files.map((f) => [f, git("show", `${commit}:${f}`) ?? ""]));
+}
+
+const files = new Map(
+	globSync("minerva/**/*.md").map((f) => [
+		f.replaceAll("\\", "/"),
+		readFileSync(f, "utf8"),
+	]),
+);
+const base = readBase();
+if (!base)
+	console.warn("origin/main is not available, changes are not validated");
+const problems = validate(files, base);
+for (const { file, message } of problems) console.error(`${file}: ${message}`);
+process.exitCode = problems.length > 0 ? 1 : 0;
