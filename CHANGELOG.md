@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-19
+
+No notable changes since 0.13.1.
+
 ## [0.13.1] - 2026-12-19
 
 ### Fixed
@@ -106,7 +110,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Select colors by their OKLCH, HWB, HSL, HSV or RGB coordinates or in CSS notation.
 
-[Unreleased]: https://github.com/Entze/color-dojang/compare/0.13.1...HEAD
+[Unreleased]: https://github.com/Entze/color-dojang/compare/1.0.0...HEAD
+[1.0.0]: https://github.com/Entze/color-dojang/compare/0.13.1...1.0.0
 [0.13.1]: https://github.com/Entze/color-dojang/compare/0.13.0...0.13.1
 [0.13.0]: https://github.com/Entze/color-dojang/compare/0.12.0...0.13.0
 [0.12.0]: https://github.com/Entze/color-dojang/compare/0.11.1...0.12.0
