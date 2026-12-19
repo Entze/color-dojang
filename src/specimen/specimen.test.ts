@@ -6,6 +6,7 @@ import {
 	paletteProperties,
 	propertyName,
 	roleProperties,
+	simulationFilter,
 } from "./document.ts";
 import { readableOn, resolveRoles } from "./roles.ts";
 import { SPECIMENS } from "./specimens.ts";
@@ -78,10 +79,12 @@ describe("custom properties", () => {
 });
 
 describe("buildDocument", () => {
-	it("simulates every vision except the normal one", () => {
+	it("simulates a vision only if it gets a filter", () => {
 		const content = { html: "<p>Hi</p>", css: "" };
 		expect(buildDocument(content, new Map())).not.toContain("filter:");
-		expect(buildDocument(content, new Map(), "deutan")).toContain("filter:url");
+		expect(
+			buildDocument(content, new Map(), simulationFilter("deutan")),
+		).toContain("filter:url");
 	});
 
 	it("opens links in a new window, which the sandbox blocks", () => {
@@ -108,7 +111,7 @@ describe("buildDocument", () => {
 			rootStyle: 'font-family: "a<b"',
 			lang: "de",
 		};
-		const html = buildDocument(content, new Map(), "protan");
+		const html = buildDocument(content, new Map(), simulationFilter("protan"));
 		expect(html).toContain('<html lang="de" style="filter:url(');
 		expect(html).toContain(';font-family: &quot;a&lt;b&quot;">');
 		expect(buildDocument({ html: "", css: "" }, new Map())).toContain(

@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type { Vision } from "../color/metrics.ts";
+import {
+	preciseSimulationFilter,
+	simulationFilter,
+} from "../specimen/document.ts";
 import { el } from "./dom.ts";
 
 /**
@@ -6,7 +11,24 @@ import { el } from "./dom.ts";
  * filter on the root element of a page, and Chromium ignores it on an isolated
  * iframe. See adr/0009.
  */
-export const FILTERS_FRAME = CSS.supports("-moz-appearance", "none");
+const FILTERS_FRAME = CSS.supports("-moz-appearance", "none");
+
+/**
+ * Whether the engine is Chromium, the only one that calculates filters with
+ * enough precision for dark colors. See adr/0009.
+ */
+const IS_PRECISE = navigator.vendor === "Google Inc.";
+
+/** The filters that simulate a vision in this browser. One of them is empty. */
+export function simulationFor(vision: Vision): { page: string; frame: string } {
+	if (vision === "normal") return { page: "", frame: "" };
+	const filter = IS_PRECISE
+		? simulationFilter(vision)
+		: preciseSimulationFilter(vision);
+	return FILTERS_FRAME
+		? { page: "", frame: filter }
+		: { page: filter, frame: "" };
+}
 
 export interface SpecimenFrame {
 	readonly element: HTMLElement;

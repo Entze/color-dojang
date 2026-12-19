@@ -6,6 +6,7 @@ import {
 	buildDocument,
 	type Content,
 	preciseSimulationFilter,
+	simulationFilter,
 } from "../src/specimen/document.ts";
 
 const CVD = ["protan", "deutan", "tritan"] as const;
@@ -98,22 +99,27 @@ async function showProbe(
 	vision: (typeof CVD)[number],
 ): Promise<Locator> {
 	const filtersFrame = browserName === "firefox";
+	const filter =
+		browserName === "chromium"
+			? simulationFilter(vision)
+			: preciseSimulationFilter(vision);
 	await page.evaluate(
-		([html, filter]) =>
+		([html, outer]) =>
 			new Promise<void>((done) => {
 				document.querySelector("#probe")?.remove();
 				const frame = document.createElement("iframe");
 				frame.id = "probe";
 				frame.setAttribute("sandbox", "");
-				frame.style.cssText = "border:0;width:300px;height:200px";
-				frame.style.filter = filter;
+				frame.style.cssText =
+					"border:0;width:300px;height:200px;background:#fff";
+				frame.style.filter = outer;
 				frame.onload = () => done();
 				frame.srcdoc = html;
 				document.body.prepend(frame);
 			}),
 		[
-			buildDocument(content, new Map(), filtersFrame ? "normal" : vision),
-			filtersFrame ? preciseSimulationFilter(vision) : "",
+			buildDocument(content, new Map(), filtersFrame ? "" : filter),
+			filtersFrame ? filter : "",
 		] as const,
 	);
 	return page.locator("#probe");
@@ -182,5 +188,25 @@ test("dark colors are as precise as all others", async ({
 				`${vision} ${color}: ${painted} instead of ${want}`,
 			).toBeLessThan(2.5);
 		}
+	}
+});
+
+test("translucent colors on a page without a background keep their opacity", async ({
+	page,
+	browserName,
+}) => {
+	const content = {
+		html: "",
+		css: "body{height:100px;margin:0}body::before{content:'';display:block;height:100px;background:rgb(0 0 0/.5)}",
+	};
+	await page.goto("./");
+	for (const vision of CVD) {
+		const probe = await showProbe(page, browserName, content, vision);
+		const [half, none] = await pixels(page, probe, [
+			[50, 50],
+			[50, 150],
+		]);
+		expectColor(half, "#7f7f7f", vision);
+		expectColor(none, "#ffffff", vision);
 	}
 });
