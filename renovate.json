@@ -6,7 +6,7 @@
 		":semanticCommitsDisabled"
 	],
 	"minimumReleaseAge": "3 days",
-	"lockFileMaintenance": { "enabled": true },
+	"lockFileMaintenance": { "enabled": true, "minimumReleaseAge": null },
 	"customManagers": [
 		{
 			"customType": "regex",
