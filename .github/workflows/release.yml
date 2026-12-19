@@ -27,7 +27,7 @@ jobs:
     permissions:
       contents: write
     outputs:
-      version: ${{ steps.release.outputs.version }}
+      version: ${{ steps.release.outputs.version || steps.earlier.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,12 +36,23 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           cache: false
+      # An earlier run may have failed after it pushed the commit and the tag.
+      - name: Complete the latest release
+        id: earlier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(mise run --quiet publish-release)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Determine the next version
         id: version
         env:
           REQUESTED: ${{ inputs.version }}
         run: |
           next="${REQUESTED:-$(mise run --quiet next-version)}"
+          # The requested version was already released by an earlier attempt of this run.
+          latest="$(mise run --quiet latest-version)"
+          if [ "$next" = "$latest" ]; then next=""; fi
           echo "next=$next" >> "$GITHUB_OUTPUT"
       # Before anything is published, so that a broken build is not released.
       - name: Build
@@ -62,22 +73,17 @@ jobs:
           git tag "$VERSION"
           gh auth setup-git
           git push --atomic origin HEAD:main "refs/tags/$VERSION"
-      # Also completes a release of which only the commit and the tag exist,
-      # because an earlier run failed at this point.
       - name: Create the GitHub release
         id: release
+        if: steps.version.outputs.next != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="$(mise run --quiet latest-version)"
-          if [ "$version" = "0.0.0" ]; then exit 0; fi
-          releases="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')"
-          if grep --quiet --line-regexp --fixed-strings "$version" <<< "$releases"; then exit 0; fi
-          mise run --quiet release-notes "$version" > "$RUNNER_TEMP/notes.md"
-          gh release create "$version" --verify-tag --title "$version" --notes-file "$RUNNER_TEMP/notes.md"
+          version="$(mise run --quiet publish-release)"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-  # A separate job, so that a failed deployment can be repeated on its own.
+  # A separate job, so that a failed deployment can be repeated on its own with
+  # "Re-run failed jobs". "Re-run all jobs" finds nothing to release and skips it.
   deploy:
     needs: release
     if: needs.release.outputs.version != ''
