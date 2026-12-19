@@ -10,6 +10,7 @@ import {
 	removeColor,
 	renameColor,
 } from "./palette.ts";
+import { Store } from "./store.ts";
 
 const names = (palette: Palette) => palette.colors.map(({ name }) => name);
 
@@ -50,6 +51,24 @@ describe("palette", () => {
 		expect(renamed && names(renamed)[0]).toBe("Background");
 	});
 
+	it.each([
+		["\u00fc", "u\u0308"],
+		["ab", "a\u200bb"],
+		["a b", "A  b"],
+	])("treats %j and %j as the same name", (a, b) => {
+		const palette = renameColor(EXAMPLE, "c1", a) ?? EXAMPLE;
+		expect(renameColor(palette, "c2", b)).toBeUndefined();
+	});
+
+	it("does not accept an invisible name", () => {
+		expect(renameColor(EXAMPLE, "c1", "\u200b")).toBeUndefined();
+	});
+
+	it("stays the same object if nothing changes", () => {
+		expect(recolor(EXAMPLE, "c1", "#f7f5f0")).toBe(EXAMPLE);
+		expect(renameColor(EXAMPLE, "c1", "background ")).toBe(EXAMPLE);
+	});
+
 	it("does not change the original", () => {
 		const before = structuredClone(EXAMPLE);
 		recolor(EXAMPLE, "c1", "#000000");
@@ -66,12 +85,12 @@ describe("History", () => {
 		history.update(1);
 		history.update(2);
 		history.undo();
-		expect([history.state, history.canRedo]).toEqual([1, true]);
+		expect([history.state, history.redoCount]).toEqual([1, 1]);
 		history.redo();
-		expect([history.state, history.canRedo]).toEqual([2, false]);
+		expect([history.state, history.redoCount]).toEqual([2, 0]);
 		history.undo();
 		history.update(3);
-		expect(history.canRedo).toBe(false);
+		expect(history.redoCount).toBe(0);
 		expect(listener).toHaveBeenCalledTimes(6);
 	});
 
@@ -83,10 +102,42 @@ describe("History", () => {
 		history.update(3, "a");
 		history.update(4, "b");
 		const states = [];
-		while (history.canUndo) {
+		while (history.undoCount > 0) {
 			history.undo();
 			states.push(history.state);
 		}
 		expect(states).toEqual([3, 2, 0]);
+	});
+});
+
+describe("Store", () => {
+	it("returns to the selection of each step", () => {
+		const store = new Store(EXAMPLE, "c3");
+		store.change(removeColor(store.palette, "c3"));
+		expect(store.selected).toBe("c4");
+		store.undo();
+		expect(store.selected).toBe("c3");
+		const { palette, id } = addColor(store.palette);
+		store.change(palette, undefined, id);
+		store.undo();
+		expect(store.selected).toBe("c3");
+		store.redo();
+		expect(store.selected).toBe(id);
+	});
+
+	it("selects without a step and keeps what can be redone", () => {
+		const store = new Store(EXAMPLE);
+		store.change(recolor(store.palette, "c1", "#000000"));
+		store.undo();
+		store.select("c5");
+		expect([store.undoCount, store.redoCount]).toEqual([0, 1]);
+		store.change(recolor(store.palette, "c1", "#f7f5f0"));
+		expect(store.redoCount).toBe(1);
+	});
+
+	it("selects nothing in an empty palette", () => {
+		const store = new Store({ ...EXAMPLE, colors: EXAMPLE.colors.slice(0, 1) });
+		store.change(removeColor(store.palette, "c1"));
+		expect(store.selected).toBeUndefined();
 	});
 });

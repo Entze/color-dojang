@@ -113,3 +113,71 @@ test("an empty palette is accessible and can be filled again", async ({
 	await button(page, "Add color").click();
 	await expect(page.getByLabel("CSS color")).toBeVisible();
 });
+
+test("keys that move a slider are undone together", async ({ page }) => {
+	await button(page, "Remove text").click();
+	const hue = page.getByRole("slider", { name: "Hue" });
+	await hue.focus();
+	for (let i = 0; i < 30; i++) await page.keyboard.press("ArrowRight");
+	await expect(page.getByLabel("CSS color")).not.toHaveValue("#2f6f5e");
+	await page.keyboard.press("Control+z");
+	await expect(page.getByLabel("CSS color")).toHaveValue("#2f6f5e");
+	await expect(hue).toBeFocused();
+	await page.keyboard.press("Control+z");
+	expect(await names(page)).toEqual(initial);
+});
+
+test("undo and redo keep the focus and are announced", async ({ page }) => {
+	const down = button(page, "Move primary down");
+	await down.press("Enter");
+	for (const key of ["Control+z", "Control+y", "Control+z"]) {
+		await page.keyboard.press(key);
+		await expect(down).toBeFocused();
+	}
+	await expect(page.getByText("Undone.")).toBeVisible();
+	await button(page, "Add color").click();
+	await button(page, "Edit color 6").focus();
+	await page.keyboard.press("Control+z");
+	await expect(button(page, "Edit highlight")).toBeFocused();
+});
+
+test("undo returns to the color that was changed", async ({ page }) => {
+	await button(page, "Remove primary").click();
+	await expect(button(page, "Edit accent")).toHaveAttribute(
+		"aria-pressed",
+		"true",
+	);
+	await button(page, "Undo").click();
+	await expect(button(page, "Edit primary")).toHaveAttribute(
+		"aria-pressed",
+		"true",
+	);
+});
+
+test("an accepted name is undone by the palette", async ({ page }) => {
+	const name = page.getByRole("textbox", { name: "Name of color 4" });
+	await name.fill("link");
+	await name.press("Enter");
+	await name.press("Control+z");
+	await expect(name).toHaveValue("accent");
+	await expect(button(page, "Undo")).toHaveAttribute("aria-disabled", "true");
+});
+
+test("a rejected name does not move the buttons or widen the page", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 320, height: 900 });
+	await button(page, "Remove highlight").click();
+	await page.getByRole("textbox", { name: "Name of color 1" }).fill("text");
+	await button(page, "Undo").click();
+	expect(await names(page)).toEqual(initial);
+	const name = page.getByRole("textbox", { name: "Name of color 3" });
+	await name.fill("m".repeat(120));
+	await name.press("Enter");
+	await button(page, `Move ${"m".repeat(120)} up`).click();
+	expect(
+		await page.evaluate(
+			() => document.documentElement.scrollWidth <= window.innerWidth,
+		),
+	).toBe(true);
+});

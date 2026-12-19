@@ -115,6 +115,11 @@ select {
 	align-items: start;
 }
 
+#app > * {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
 .colors {
 	display: grid;
 	gap: 0.5rem;

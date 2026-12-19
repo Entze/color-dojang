@@ -20,3 +20,26 @@ export function uniqueId(prefix: string): string {
 	count += 1;
 	return `${prefix}-${count}`;
 }
+
+/** Sets a text field to a value that counts as not edited by the user. */
+export function setText(field: HTMLInputElement, value: string): void {
+	field.defaultValue = value;
+	field.value = value;
+}
+
+/** Whether a text field holds an edit that was not accepted yet. */
+export function isEdited(field: HTMLInputElement): boolean {
+	return field.value !== field.defaultValue;
+}
+
+/**
+ * Runs an update that may move, hide or remove the focused element. Focuses it
+ * again if it is still there, and calls the fallback if it is not.
+ */
+export function keepFocus(update: () => void, fallback: () => void): void {
+	const focused = document.activeElement;
+	update();
+	if (!(focused instanceof HTMLElement) || focused === document.body) return;
+	if (!focused.checkVisibility()) fallback();
+	else if (document.activeElement !== focused) focused.focus();
+}

@@ -26,9 +26,21 @@ export const EXAMPLE: Palette = {
 	],
 };
 
-/** Names are compared the way people read them: case and spacing do not matter. */
+/**
+ * Names are compared the way people read them: case, spacing, invisible
+ * characters and the encoding of accents do not matter.
+ */
 function comparable(name: string): string {
-	return name.trim().replace(/\s+/g, " ").toLowerCase();
+	return name
+		.normalize("NFKC")
+		.replace(/\p{Default_Ignorable_Code_Point}/gu, "")
+		.trim()
+		.replace(/\s+/g, " ")
+		.toLowerCase();
+}
+
+export function isNameEmpty(name: string): boolean {
+	return comparable(name) === "";
 }
 
 /** Whether another color of the palette already has the name. */
@@ -93,16 +105,23 @@ export function moveColor(
 	return { ...palette, colors };
 }
 
+export function setTitle(palette: Palette, title: string): Palette {
+	return palette.title === title ? palette : { ...palette, title };
+}
+
+/** Returns the same palette if nothing changes, so that there is nothing to undo. */
 function change(
 	palette: Palette,
 	id: string,
-	changes: Partial<Omit<PaletteColor, "id">>,
+	changes: Partial<Pick<PaletteColor, "name" | "color">>,
 ): Palette {
+	const old = palette.colors.find((color) => color.id === id);
+	if (!old) return palette;
+	const changed = { ...old, ...changes };
+	if (changed.name === old.name && changed.color === old.color) return palette;
 	return {
 		...palette,
-		colors: palette.colors.map((color) =>
-			color.id === id ? { ...color, ...changes } : color,
-		),
+		colors: palette.colors.map((color) => (color === old ? changed : color)),
 	};
 }
 
@@ -117,6 +136,7 @@ export function renameColor(
 	name: string,
 ): Palette | undefined {
 	const trimmed = name.trim();
-	if (trimmed === "" || isNameTaken(palette, trimmed, id)) return undefined;
+	if (isNameEmpty(trimmed) || isNameTaken(palette, trimmed, id))
+		return undefined;
 	return change(palette, id, { name: trimmed });
 }

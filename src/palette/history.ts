@@ -18,12 +18,12 @@ export class History<T> {
 		return this.#present;
 	}
 
-	get canUndo(): boolean {
-		return this.#past.length > 0;
+	get undoCount(): number {
+		return this.#past.length;
 	}
 
-	get canRedo(): boolean {
-		return this.#future.length > 0;
+	get redoCount(): number {
+		return this.#future.length;
 	}
 
 	/**
@@ -39,6 +39,13 @@ export class History<T> {
 		this.#openKey = key;
 		this.#present = next;
 		this.#future = [];
+		this.#notify();
+	}
+
+	/** Sets a new state without a step that can be undone. */
+	replace(next: T): void {
+		this.#present = next;
+		this.seal();
 		this.#notify();
 	}
 

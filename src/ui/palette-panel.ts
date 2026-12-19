@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { History } from "../palette/history.ts";
 import {
 	addColor,
-	isNameTaken,
+	isNameEmpty,
 	moveColor,
-	type Palette,
 	type PaletteColor,
 	removeColor,
 	renameColor,
+	setTitle,
 } from "../palette/palette.ts";
-import { el, uniqueId } from "./dom.ts";
+import type { Store } from "../palette/store.ts";
+import { el, isEdited, setText, uniqueId } from "./dom.ts";
 
 interface Row {
 	readonly element: HTMLLIElement;
@@ -17,16 +17,31 @@ interface Row {
 	update(color: PaletteColor, index: number, count: number): void;
 }
 
-/** A button that stays focusable while it has no effect, so that focus is not lost. */
-function setInert(button: HTMLButtonElement, inert: boolean): void {
-	button.setAttribute("aria-disabled", String(inert));
+/** Creates a button. It does nothing while it is inert. */
+function button(label: string, action: () => void): HTMLButtonElement {
+	const element = el("button", { type: "button" }, label);
+	element.addEventListener("click", () => {
+		if (element.getAttribute("aria-disabled") !== "true") action();
+	});
+	return element;
+}
+
+/** Makes a button inert but leaves it focusable, so that the focus is not lost. */
+function setInert(element: HTMLButtonElement, inert: boolean): void {
+	element.setAttribute("aria-disabled", String(inert));
+}
+
+export interface PalettePanel {
+	readonly element: HTMLElement;
+	render(): void;
+	/** The position of the color whose controls have the focus, or -1. */
+	focusedIndex(): number;
+	/** Focuses the color at the position, or what comes closest to it. */
+	focus(index: number): void;
 }
 
 /** Shows the palette and lets the user compose it. */
-export function createPalettePanel(
-	history: History<Palette>,
-	selection: { get(): string | undefined; set(id: string | undefined): void },
-): { element: HTMLElement; render(): void } {
+export function createPalettePanel(store: Store): PalettePanel {
 	const rows = new Map<string, Row>();
 	const heading = el("h2", { id: uniqueId("palette") }, "Palette");
 	const title = el("input", { type: "text", id: uniqueId("title") });
@@ -35,70 +50,66 @@ export function createPalettePanel(
 	const news = el("p", { className: "message" });
 	news.setAttribute("aria-live", "polite");
 
-	const button = (label: string, action: () => void) => {
-		const element = el("button", { type: "button" }, label);
-		element.addEventListener("click", () => {
-			if (element.getAttribute("aria-disabled") !== "true") action();
-		});
-		return element;
-	};
+	const nameOf = (id: string) =>
+		store.palette.colors.find((color) => color.id === id)?.name ?? "";
+
 	const add = button("Add color", () => {
-		const { palette, id } = addColor(history.state);
-		history.update(palette);
-		selection.set(id);
+		const { palette, id } = addColor(store.palette);
+		store.change(palette, undefined, id);
 		news.textContent = `${nameOf(id)} was added.`;
 	});
-	const undo = button("Undo", () => history.undo());
-	const redo = button("Redo", () => history.redo());
-
-	const nameOf = (id: string) =>
-		history.state.colors.find((color) => color.id === id)?.name ?? "";
+	// The number makes every message different, so that each one is announced.
+	const travel = (direction: "undo" | "redo") => {
+		const { undoCount, redoCount } = store;
+		store[direction]();
+		if (direction === "undo" && undoCount > 0)
+			news.textContent = `Undone. Changes left to undo: ${store.undoCount}.`;
+		if (direction === "redo" && redoCount > 0)
+			news.textContent = `Redone. Changes left to redo: ${store.redoCount}.`;
+	};
+	const undo = button("Undo", () => travel("undo"));
+	const redo = button("Redo", () => travel("redo"));
 
 	title.addEventListener("input", () => {
-		history.update({ ...history.state, title: title.value }, "title");
+		store.change(setTitle(store.palette, title.value), "title");
 	});
-	title.addEventListener("change", () => history.seal());
+	title.addEventListener("change", () => {
+		title.defaultValue = title.value;
+		store.seal();
+	});
 
 	function createRow(id: string): Row {
 		const chip = el("span", { className: "chip" });
-		const select = button("", () => {
-			selection.set(id);
-			render();
-		});
+		const select = button("", () => store.select(id));
 		select.className = "select";
 		select.append(chip);
 		const name = el("input", { type: "text" });
 		name.autocomplete = "off";
 		name.addEventListener("change", () => {
 			const entered = name.value.trim();
-			const old = nameOf(id);
-			const renamed = renameColor(history.state, id, entered);
+			const renamed = renameColor(store.palette, id, entered);
 			if (renamed) {
 				news.textContent = "";
-				history.update(renamed);
+				store.change(renamed);
 			} else {
-				news.textContent = isNameTaken(history.state, entered, id)
-					? `Another color is already called “${entered}”. The name stays “${old}”.`
-					: `A color needs a name. The name stays “${old}”.`;
+				const old = nameOf(id);
+				news.textContent = isNameEmpty(entered)
+					? `A color needs a name. The name stays “${old}”.`
+					: `Another color is already called “${entered}”. The name stays “${old}”.`;
 			}
-			name.value = nameOf(id);
+			setText(name, nameOf(id));
 		});
 		const move = (offset: number) => (): void => {
-			const focused = document.activeElement;
-			history.update(moveColor(history.state, id, offset));
-			// Moving an element in the document takes the focus away from it.
-			if (focused instanceof HTMLElement) focused.focus();
-			const index = history.state.colors.findIndex((color) => color.id === id);
-			news.textContent = `${nameOf(id)} is now at position ${index + 1} of ${history.state.colors.length}.`;
+			store.change(moveColor(store.palette, id, offset));
+			const { colors } = store.palette;
+			const index = colors.findIndex((color) => color.id === id);
+			news.textContent = `${nameOf(id)} is now at position ${index + 1} of ${colors.length}.`;
 		};
 		const up = button("↑", move(-1));
 		const down = button("↓", move(1));
 		const remove = button("✕", () => {
-			const index = history.state.colors.findIndex((color) => color.id === id);
 			const old = nameOf(id);
-			history.update(removeColor(history.state, id));
-			const next = history.state.colors[index] ?? history.state.colors.at(-1);
-			((next && rows.get(next.id)?.select) ?? add).focus();
+			store.change(removeColor(store.palette, id));
 			news.textContent = `${old} was removed.`;
 		});
 		return {
@@ -107,9 +118,10 @@ export function createPalettePanel(
 			update(color, index, count) {
 				chip.style.backgroundColor = color.color;
 				select.setAttribute("aria-label", `Edit ${color.name}`);
-				select.setAttribute("aria-pressed", String(selection.get() === id));
+				select.setAttribute("aria-pressed", String(store.selected === id));
 				name.setAttribute("aria-label", `Name of color ${index + 1}`);
-				if (document.activeElement !== name) name.value = color.name;
+				if (document.activeElement !== name || !isEdited(name))
+					setText(name, color.name);
 				up.setAttribute("aria-label", `Move ${color.name} up`);
 				down.setAttribute("aria-label", `Move ${color.name} down`);
 				remove.setAttribute("aria-label", `Remove ${color.name}`);
@@ -120,8 +132,8 @@ export function createPalettePanel(
 	}
 
 	function render(): void {
-		const { colors, title: text } = history.state;
-		if (title.value !== text) title.value = text;
+		const { colors, title: text } = store.palette;
+		if (title.value !== text) setText(title, text);
 		for (const [id, row] of rows)
 			if (!colors.some((color) => color.id === id)) {
 				row.element.remove();
@@ -135,20 +147,23 @@ export function createPalettePanel(
 				list.insertBefore(row.element, current ?? null);
 			row.update(color, index, colors.length);
 		});
-		setInert(undo, !history.canUndo);
-		setInert(redo, !history.canRedo);
+		setInert(undo, store.undoCount === 0);
+		setInert(redo, store.redoCount === 0);
 	}
 
-	// Text fields have their own undo, which must keep working while they are used.
+	// A text field has its own undo while it holds an edit. A number field always
+	// does, and passes every change on at once.
 	document.addEventListener("keydown", (event) => {
 		const target = event.target;
-		const typing =
+		if (
 			target instanceof HTMLInputElement &&
-			["text", "number"].includes(target.type);
-		if (typing || event.altKey || !(event.ctrlKey || event.metaKey)) return;
+			(target.type === "number" || (target.type === "text" && isEdited(target)))
+		)
+			return;
+		if (event.altKey || !(event.ctrlKey || event.metaKey)) return;
 		const key = event.key.toLowerCase();
-		if (key === "z" && !event.shiftKey) history.undo();
-		else if (key === "y" || key === "z") history.redo();
+		if (key === "z" && !event.shiftKey) travel("undo");
+		else if (key === "y" || key === "z") travel("redo");
 		else return;
 		event.preventDefault();
 	});
@@ -164,9 +179,23 @@ export function createPalettePanel(
 			title,
 		),
 		list,
-		news,
 		el("div", { className: "actions" }, add, undo, redo),
+		// Below the buttons, because a message that wraps would move them away
+		// from a click that has already begun.
+		news,
 	);
 	element.setAttribute("aria-labelledby", heading.id);
-	return { element, render };
+	return {
+		element,
+		render,
+		focusedIndex: () =>
+			[...list.children].findIndex((row) =>
+				row.contains(document.activeElement),
+			),
+		focus(index) {
+			const { colors } = store.palette;
+			const color = index === -1 ? undefined : (colors[index] ?? colors.at(-1));
+			((color && rows.get(color.id)?.select) ?? add).focus();
+		},
+	};
 }

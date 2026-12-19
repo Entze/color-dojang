@@ -10,7 +10,7 @@ import {
 	type SchemaId,
 	toCoordinates,
 } from "../color/schema.ts";
-import { el, uniqueId } from "./dom.ts";
+import { el, setText, uniqueId } from "./dom.ts";
 
 const MOVED =
 	"sRGB does not contain this color. The nearest displayable color is selected.";
@@ -107,7 +107,7 @@ export function createColorEditor(
 		color = fromCoordinates(values, schema);
 		tell(isDisplayable(values, schema) ? news : `${news} ${MOVED}`.trim());
 		text.removeAttribute("aria-invalid");
-		text.value = color;
+		setText(text, color);
 		renderValues(source);
 		onChange(color);
 	}
@@ -128,7 +128,7 @@ export function createColorEditor(
 	function show(next: Hex): void {
 		color = next;
 		values = toCoordinates(color, schema);
-		text.value = color;
+		setText(text, color);
 		text.removeAttribute("aria-invalid");
 		tell("");
 		renderValues();
