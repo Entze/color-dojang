@@ -31,7 +31,14 @@ const isData = (value: unknown): value is Data =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 const isText = (value: unknown): value is string => typeof value === "string";
 const isName = (value: unknown): value is string =>
-	isText(value) && value.length <= MAX_NAME && !isNameEmpty(value);
+	// Only the part that is kept, because the rest could be very long.
+	isText(value) && !isNameEmpty(shortenName(value));
+
+/** Earlier versions did not limit names, so longer ones are shortened, not rejected. */
+function shortenName(name: string, length = MAX_NAME): string {
+	// A character outside of the basic plane must not be cut in half.
+	return name.slice(0, length).replace(/[\uD800-\uDBFF]$/, "");
+}
 
 /** The key is left out, because it belongs to the place where a palette is saved. */
 export function toData({ key: _, ...palette }: Palette): Data {
@@ -55,16 +62,26 @@ function readColors(value: unknown): PaletteColor[] | undefined {
 	for (const item of value) {
 		if (!isData(item)) return undefined;
 		const { id, name, color } = item;
-		if (!isText(id) || !/^c\d{1,9}$/.test(id)) return undefined;
+		if (!isText(id) || !/^c\d{1,9}$/.test(id) || ids.has(id)) return undefined;
 		if (!isName(name)) return undefined;
 		if (!isText(color) || !/^#[0-9a-f]{6}$/.test(color)) return undefined;
-		const compared = comparable(name);
-		if (ids.has(id) || names.has(compared)) return undefined;
 		ids.add(id);
-		names.add(compared);
 		colors.push({ id, name, color: color as Hex });
 	}
-	return colors;
+	for (const { name } of colors) {
+		if (name.length > MAX_NAME) continue;
+		if (names.has(comparable(name))) return undefined;
+		names.add(comparable(name));
+	}
+	return colors.map((color) => {
+		if (color.name.length <= MAX_NAME) return color;
+		// Names that only differ in the part that is cut off get a number.
+		let name = shortenName(color.name);
+		for (let i = 2; names.has(comparable(name)); i++)
+			name = `${shortenName(color.name, MAX_NAME - 4)} ${i}`;
+		names.add(comparable(name));
+		return { ...color, name };
+	});
 }
 
 function readRequirement(value: unknown): Requirement | undefined {
@@ -84,7 +101,7 @@ function readGroup(value: unknown): Group | undefined {
 	if (typeof threshold !== "number" || !isThreshold(threshold))
 		return undefined;
 	const members = [...new Set(value["members"].filter(isText))];
-	return { id, name, threshold, members };
+	return { id, name: shortenName(name), threshold, members };
 }
 
 /**
@@ -138,7 +155,7 @@ export function fromData(data: unknown, key: string): Palette | undefined {
 	}
 	return {
 		key,
-		title: isText(data["title"]) ? data["title"].slice(0, MAX_TITLE) : "",
+		title: isText(data["title"]) ? shortenName(data["title"], MAX_TITLE) : "",
 		colors: colors.map((color) => ({
 			...color,
 			id: newIds.get(color.id) ?? color.id,

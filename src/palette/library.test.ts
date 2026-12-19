@@ -112,9 +112,22 @@ describe("foreign data", () => {
 		expect(palette?.title).toHaveLength(500);
 	});
 
-	it("rejects names that are too long", () => {
-		const colors = [{ id: "c1", name: "a".repeat(201), color: "#000000" }];
-		expect(fromData({ ...copy(), colors }, "k")).toBeUndefined();
+	it("shortens long names and keeps them apart, so that no palette is lost", () => {
+		const long = "a".repeat(199);
+		const colors = [`${long}bc`, `${long}b`, `${long}bd`, `${long}😀`].map(
+			(name, i) => ({ id: `c${i + 1}`, name, color: "#000000" }),
+		);
+		const groups = [
+			{ id: "g1", name: "g".repeat(300), members: ["c1"], threshold: 5 },
+		];
+		const palette = fromData({ ...copy(), colors, groups }, "k");
+		const names = palette?.colors.map(({ name }) => name) ?? [];
+		const start = "a".repeat(196);
+		expect(names).toEqual([`${start} 2`, `${long}b`, `${start} 3`, long]);
+		expect(palette?.groups[0]).toMatchObject({
+			name: "g".repeat(200),
+			members: ["c1"],
+		});
 	});
 });
 

@@ -152,3 +152,12 @@ test("an unfinished edit does not end up in the linked palette", async ({
 	await page.getByRole("button", { name: "Undo" }).click();
 	await expect(name).toHaveValue("unfinished");
 });
+
+test("the empty notice takes no space", async ({ page }) => {
+	const top = (selector: string) =>
+		page
+			.locator(selector)
+			.first()
+			.evaluate((element) => element.getBoundingClientRect().top);
+	expect(await top(".palette")).toBe(await top("#app"));
+});

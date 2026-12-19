@@ -493,7 +493,7 @@ canvas {
 
 /* Not hidden, so that screen readers know it before it has a text. */
 .notice:empty {
-	margin-bottom: -1.5rem;
+	position: absolute;
 	padding: 0;
 	border: 0;
 }
