@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Library, Saved } from "../palette/library.ts";
+import { type Library, type Saved, TooLargeError } from "../palette/library.ts";
 import { EXAMPLE, newKey, type Palette } from "../palette/palette.ts";
 import { isSamePalette } from "../palette/serialize.ts";
 import type { Store } from "../palette/store.ts";
 import { button, el, focusedChild, type Panel, uniqueId } from "./dom.ts";
 
 const REFUSED =
-	"The browser did not save the palette. Its storage may be full or turned off. Export the palette or share a link to keep it.";
+	"The browser did not save the palette. Its storage may be full or turned off.";
+const TOO_LARGE =
+	"The palette was not saved. It can have up to 500 colors, 100 groups and 1000 requirements.";
 
 const titleOf = ({ title }: Palette) => title.trim() || "Untitled";
 
@@ -18,15 +20,16 @@ export function createLibraryPanel(store: Store, library: Library): Panel {
 	const state = el("p");
 	const news = el("p", { className: "message" });
 	news.setAttribute("aria-live", "polite");
-	let deleted: Saved | undefined;
+	/** The deleted palettes, the latest last. */
+	const deleted: Saved[] = [];
 
 	/** Runs an action on the storage, which the browser may refuse. */
 	function attempt(action: () => void): boolean {
 		try {
 			action();
 			return true;
-		} catch {
-			news.textContent = REFUSED;
+		} catch (error) {
+			news.textContent = error instanceof TooLargeError ? TOO_LARGE : REFUSED;
 			return false;
 		}
 	}
@@ -49,27 +52,46 @@ export function createLibraryPanel(store: Store, library: Library): Panel {
 		store.change({ ...EXAMPLE, key: newKey() });
 		news.textContent = "A new palette was started. Undo leads back.";
 	});
-	const restore = button("Restore the deleted palette", () => {
-		const saved = deleted;
-		if (!saved || !attempt(() => library.save(saved.palette, saved.savedAt)))
-			return;
-		deleted = undefined;
+	const restore = button("", () => {
+		const saved = deleted.at(-1);
+		if (!saved) return;
+		const { palette, savedAt } = saved;
+		// The palette may have been saved again in the meantime, also in another tab.
+		const restored = attempt(() => {
+			const taken = library.find(palette.key) !== undefined;
+			library.save(taken ? { ...palette, key: newKey() } : palette, savedAt);
+		});
+		if (!restored) return;
+		deleted.pop();
 		refresh();
-		save.focus();
-		news.textContent = `${titleOf(saved.palette)} was restored.`;
+		if (deleted.length === 0) save.focus();
+		news.textContent = `${titleOf(palette)} was restored.`;
 	});
 
 	function createEntry(saved: Saved): HTMLLIElement {
 		const { palette, savedAt } = saved;
 		const title = titleOf(palette);
+		const date = el("span", { id: uniqueId("date") });
+		date.textContent = new Date(savedAt).toLocaleString("en", {
+			dateStyle: "medium",
+			timeStyle: "short",
+		});
 		const named = (element: HTMLButtonElement, label: string) => {
 			element.setAttribute("aria-label", `${label} ${title}`);
+			// Titles are not unique.
+			element.setAttribute("aria-describedby", date.id);
+			element.dataset["entry"] = `${label} ${palette.key}`;
 			return element;
 		};
 		const open = named(
 			button("Open", () => {
 				// Not `palette`, because another tab may have changed it.
-				const current = library.find(palette.key)?.palette ?? palette;
+				let current = palette;
+				try {
+					current = library.find(palette.key)?.palette ?? palette;
+				} catch {
+					// The storage was turned off, but the palette is still known here.
+				}
 				store.change(current);
 				news.textContent = `${title} was opened. Undo leads back.`;
 			}),
@@ -88,7 +110,7 @@ export function createLibraryPanel(store: Store, library: Library): Panel {
 			button("Delete", () => {
 				const index = focusedChild(list);
 				if (!attempt(() => library.delete(palette.key))) return;
-				deleted = saved;
+				deleted.push(saved);
 				refresh();
 				focus(index);
 				news.textContent = `${title} was deleted.`;
@@ -107,12 +129,7 @@ export function createLibraryPanel(store: Store, library: Library): Panel {
 		return el(
 			"li",
 			{},
-			el(
-				"div",
-				{},
-				el("strong", {}, title),
-				` ${new Date(savedAt).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" })}`,
-			),
+			el("div", {}, el("strong", {}, title), " ", date),
 			chips,
 			el("div", { className: "actions" }, open, duplicate, remove),
 		);
@@ -126,19 +143,25 @@ export function createLibraryPanel(store: Store, library: Library): Panel {
 		const signature = JSON.stringify(entries);
 		if (signature !== drawn) {
 			const index = focusedChild(list);
-			const label = document.activeElement?.getAttribute("aria-label");
+			const { activeElement } = document;
+			const entry =
+				activeElement instanceof HTMLElement
+					? activeElement.dataset["entry"]
+					: undefined;
 			list.replaceChildren(...entries.map(createEntry));
 			drawn = signature;
 			if (index !== -1) {
 				const same = [...list.querySelectorAll("button")].find(
-					(element) => element.getAttribute("aria-label") === label,
+					(element) => element.dataset["entry"] === entry,
 				);
 				if (same) same.focus();
 				else focus(index);
 			}
 		}
 		none.hidden = entries.length > 0;
-		restore.hidden = deleted === undefined;
+		const last = deleted.at(-1);
+		restore.hidden = last === undefined;
+		if (last) restore.textContent = `Restore ${titleOf(last.palette)}`;
 		renderState();
 	}
 

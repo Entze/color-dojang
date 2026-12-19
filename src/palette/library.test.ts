@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from "vitest";
-import { Library } from "./library.ts";
+import { Library, TooLargeError } from "./library.ts";
 import { EXAMPLE } from "./palette.ts";
 import { fromData, isSamePalette, toData } from "./serialize.ts";
 
@@ -111,6 +111,21 @@ describe("Library", () => {
 		shared.delete("a");
 		expect(shared.list()).toHaveLength(1);
 		expect(library.list()).toEqual([]);
+	});
+
+	it("does not replace a palette by one that cannot be read", () => {
+		const storage = memory();
+		const library = new Library(() => storage);
+		const colors = Array.from({ length: 501 }, (_, i) => ({
+			id: `c${i}`,
+			name: `color ${i}`,
+			color: "#000000" as const,
+		}));
+		library.save({ ...EXAMPLE, colors: colors.slice(1), key: "a" }, 1);
+		expect(() => library.save({ ...EXAMPLE, colors, key: "a" })).toThrow(
+			TooLargeError,
+		);
+		expect(library.find("a")?.palette.colors).toHaveLength(500);
 	});
 
 	it("skips entries that it cannot read", () => {

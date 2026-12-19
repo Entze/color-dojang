@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Palette } from "./palette.ts";
-import { fromData, toData } from "./serialize.ts";
+import { fromData, isReadable, toData } from "./serialize.ts";
 
 const PREFIX = "color-dojang/palette/";
+
+/** The palette exceeds the limits for data that is read. */
+export class TooLargeError extends Error {}
 
 export interface Saved {
 	readonly palette: Palette;
@@ -12,7 +15,8 @@ export interface Saved {
 
 /**
  * The saved palettes. Each one is an entry of its own, so that two open tabs do
- * not overwrite each other's palettes. Writing throws if the browser refuses.
+ * not overwrite different palettes of each other. If both save the same palette, the
+ * last one wins. Writing throws if the browser refuses.
  */
 export class Library {
 	readonly #storage: () => Storage;
@@ -48,6 +52,8 @@ export class Library {
 	}
 
 	save(palette: Palette, savedAt = Date.now()): void {
+		// Otherwise it would replace a version that can be opened by one that cannot.
+		if (!isReadable(palette)) throw new TooLargeError();
 		this.#storage().setItem(
 			PREFIX + palette.key,
 			JSON.stringify({ savedAt, palette: toData(palette) }),

@@ -82,7 +82,7 @@ test("palettes can be duplicated, deleted and restored", async ({ page }) => {
 	await expect(
 		panel(page).getByRole("button", { name: "Open Sea (copy)" }),
 	).toBeFocused();
-	await press(page, "Restore the deleted palette");
+	await press(page, "Restore Sea");
 	await expect(
 		panel(page).getByRole("button", { name: "Open Sea", exact: true }),
 	).toBeVisible();
@@ -136,4 +136,47 @@ test("the list is accessible and fits on narrow screens", async ({ page }) => {
 			() => document.documentElement.scrollWidth <= window.innerWidth,
 		),
 	).toBe(true);
+});
+
+test("every deletion can be undone, and restoring overwrites nothing", async ({
+	page,
+}) => {
+	await setTitle(page, "First");
+	await press(page, "Save");
+	await press(page, "Delete First");
+	// The palette is still open and is saved again with more work.
+	await setTitle(page, "Later");
+	await press(page, "Save");
+	await press(page, "New palette");
+	await setTitle(page, "Second");
+	await press(page, "Save");
+	await press(page, "Delete Second");
+	await press(page, "Restore Second");
+	await press(page, "Restore First");
+	for (const name of ["First", "Later", "Second"])
+		await expect(
+			panel(page).getByRole("button", { name: `Open ${name}`, exact: true }),
+		).toBeVisible();
+	await expect(
+		panel(page).getByRole("button", { name: /^Restore/ }),
+	).toHaveCount(0);
+});
+
+test("the focus stays with its palette if titles are equal", async ({
+	page,
+}) => {
+	await press(page, "Save");
+	await press(page, "New palette");
+	await press(page, "Save");
+	const duplicate = panel(page).getByRole("button", {
+		name: "Duplicate My palette",
+		exact: true,
+	});
+	const entry = await duplicate.nth(1).getAttribute("data-entry");
+	await duplicate.nth(1).press("Enter");
+	await expect(panel(page).getByRole("listitem")).toHaveCount(3);
+	await expect(page.locator(":focus")).toHaveAttribute(
+		"data-entry",
+		entry ?? "",
+	);
 });

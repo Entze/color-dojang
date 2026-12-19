@@ -13,15 +13,13 @@ import {
 	type Palette,
 	type PaletteColor,
 } from "./palette.ts";
-import {
-	isRatio,
-	pairKey,
-	type Requirement,
-	requireContrast,
-} from "./requirements.ts";
+import { isRatio, pairKey, type Requirement } from "./requirements.ts";
 
 const VERSION = 1;
+/** Limits that keep damaged or hostile data from freezing the application. */
 const MAX_COLORS = 500;
+const MAX_GROUPS = 100;
+const MAX_REQUIREMENTS = 1000;
 
 type Data = Readonly<Record<string, unknown>>;
 
@@ -83,7 +81,7 @@ export function fromData(data: unknown, key: string): Palette | undefined {
 		Array.isArray(data[name]) ? (data[name] as unknown[]) : [];
 
 	const groups: Group[] = [];
-	for (const item of list("groups").slice(0, MAX_COLORS)) {
+	for (const item of list("groups").slice(0, MAX_GROUPS)) {
 		const group = readGroup(item);
 		if (group && !groups.some(({ id }) => id === group.id))
 			groups.push({ ...group, members: group.members.filter(exists) });
@@ -95,23 +93,34 @@ export function fromData(data: unknown, key: string): Palette | undefined {
 			return isText(id) && exists(id) ? [[role, id]] : [];
 		}),
 	);
-	let palette: Palette = {
+	const requirements: Requirement[] = [];
+	const seen = new Set<string>();
+	for (const item of list("requirements").slice(0, MAX_REQUIREMENTS)) {
+		const requirement = readRequirement(item);
+		if (!requirement?.pair.every(exists)) continue;
+		const pair = pairKey(requirement.pair);
+		if (seen.has(pair)) continue;
+		seen.add(pair);
+		requirements.push(requirement);
+	}
+	return {
 		key,
 		title: isText(data["title"]) ? data["title"] : "",
 		colors,
-		requirements: [],
+		requirements,
 		groups,
 		roles,
 	};
-	const seen = new Set<string>();
-	for (const item of list("requirements")) {
-		const requirement = readRequirement(item);
-		if (!requirement?.pair.every(exists)) continue;
-		if (seen.has(pairKey(requirement.pair))) continue;
-		seen.add(pairKey(requirement.pair));
-		palette = requireContrast(palette, requirement.pair, requirement.minimum);
-	}
-	return palette;
+}
+
+/** Whether `fromData` restores the palette without losing a part to the limits. */
+export function isReadable(palette: Palette): boolean {
+	const restored = fromData(toData(palette), palette.key);
+	return (
+		restored !== undefined &&
+		restored.requirements.length === palette.requirements.length &&
+		restored.groups.length === palette.groups.length
+	);
 }
 
 /** Whether two palettes have the same content, regardless of the order of fields. */
