@@ -2,6 +2,7 @@
 
 /** The palette and the changes that a user can make to it. Palettes are never mutated. */
 import { fromCoordinates, type Hex, toCoordinates } from "../color/schema.ts";
+import type { Role, Roles } from "../specimen/roles.ts";
 import type { Requirement } from "./requirements.ts";
 
 export interface PaletteColor {
@@ -15,6 +16,8 @@ export interface Palette {
 	readonly title: string;
 	readonly colors: readonly PaletteColor[];
 	readonly requirements: readonly Requirement[];
+	/** The ids of the colors that the user assigned to roles. */
+	readonly roles: Roles;
 }
 
 export const EXAMPLE: Palette = {
@@ -30,6 +33,7 @@ export const EXAMPLE: Palette = {
 		{ pair: ["c2", "c1"], minimum: 7 },
 		{ pair: ["c3", "c1"], minimum: 4.5 },
 	],
+	roles: {},
 };
 
 /**
@@ -94,6 +98,9 @@ export function removeColor(palette: Palette, id: string): Palette {
 		...palette,
 		colors: palette.colors.filter((color) => color.id !== id),
 		requirements: palette.requirements.filter(({ pair }) => !pair.includes(id)),
+		roles: Object.fromEntries(
+			Object.entries(palette.roles).filter(([, color]) => color !== id),
+		),
 	};
 }
 
@@ -147,4 +154,15 @@ export function renameColor(
 	if (isNameEmpty(trimmed) || isNameTaken(palette, trimmed, id))
 		return undefined;
 	return change(palette, id, { name: trimmed });
+}
+
+/** Assigns a color to a role, or leaves the choice to color-dojang. */
+export function assignRole(
+	palette: Palette,
+	role: Role,
+	id: string | undefined,
+): Palette {
+	if (palette.roles[role] === id) return palette;
+	const { [role]: _, ...others } = palette.roles;
+	return { ...palette, roles: id ? { ...others, [role]: id } : others };
 }

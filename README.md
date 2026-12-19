@@ -6,6 +6,8 @@ Explore and create beautiful, functional and barrier-free color palettes in your
 
 Open <https://entze.github.io/color-dojang/>. You can compose a palette from named colors and select each color by its OKLCH, HWB, HSL, HSV or RGB coordinates or in CSS notation. color-dojang shows the contrast between the colors and checks the minimum contrast that you require for pairs of them.
 
+Trial your palette on example widgets and sites. color-dojang assigns the colors to roles such as background, text and accent by their names, and you can change that.
+
 ## Development
 
 You need [mise](https://mise.jdx.dev/). It installs every other tool.

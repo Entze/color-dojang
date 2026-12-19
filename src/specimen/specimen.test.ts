@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { describe, expect, it } from "vitest";
+import { addColor, EXAMPLE, type Palette } from "../palette/palette.ts";
+import {
+	buildDocument,
+	paletteProperties,
+	propertyName,
+	roleProperties,
+} from "./document.ts";
+import { readableOn, resolveRoles } from "./roles.ts";
+import { SPECIMENS } from "./specimens.ts";
+
+const named = (...names: string[]): Palette => ({
+	...EXAMPLE,
+	colors: names.map((name, i) => ({ id: `c${i}`, name, color: "#123456" })),
+});
+
+describe("roles", () => {
+	it("prefers the assignment, then the name, then the position", () => {
+		const roles = resolveRoles(EXAMPLE, { primary: "c4" });
+		expect(roles.primary).toBe("#c8553d");
+		expect(roles.text).toBe("#1f2a2e");
+		expect(resolveRoles({ ...EXAMPLE, colors: [] }).text).toBe("#000000");
+		const { palette } = addColor({ ...EXAMPLE, colors: [] }, "#abcdef");
+		expect(resolveRoles(palette, { text: "gone" }).text).toBe("#abcdef");
+	});
+
+	it("picks the text that is easier to read", () => {
+		const roles = resolveRoles(EXAMPLE);
+		expect(readableOn(roles.primary, roles)).toBe(roles.background);
+		expect(readableOn(roles.highlight, roles)).toBe(roles.text);
+	});
+});
+
+describe("custom properties", () => {
+	it.each([
+		["Accent 2", "--accent-2"],
+		["  Größe/hell ", "--größe-hell"],
+		["色", "--色"],
+		["a;}body{x:y", "--a-body-x-y"],
+		["✦", "--color"],
+	])("names %j %s", (name, expected) => {
+		expect(propertyName(name)).toBe(expected);
+	});
+
+	it("keeps colors apart whose names lead to the same property", () => {
+		const properties = paletteProperties(named("a b", "a-b", "a b 2"));
+		expect([...properties.keys()]).toEqual(["--a-b", "--a-b-2", "--a-b-2-2"]);
+	});
+});
+
+describe("buildDocument", () => {
+	it("simulates every vision except the normal one", () => {
+		const content = { html: "<p>Hi</p>", css: "" };
+		expect(buildDocument(content, new Map())).not.toContain("filter:");
+		expect(buildDocument(content, new Map(), "deutan")).toContain("filter:url");
+	});
+
+	it("does not let the sheet leave its element", () => {
+		const css = "</style><script>alert(1)</script>";
+		const html = buildDocument({ html: "", css }, new Map());
+		expect(html.match(/<\/style>/g)).toHaveLength(2);
+		expect(html).toContain("<\\/style><script>");
+	});
+});
+
+describe("specimens", () => {
+	it("cover the required widgets and at least three sites", () => {
+		const ids = SPECIMENS.map(({ id }) => id);
+		expect(new Set(ids).size).toBe(ids.length);
+		for (const id of [
+			"buttons",
+			"form",
+			"alerts",
+			"navigation",
+			"table",
+			"chart",
+		])
+			expect(ids).toContain(id);
+		expect(
+			SPECIMENS.filter(({ kind }) => kind === "site").length,
+		).toBeGreaterThanOrEqual(3);
+	});
+
+	it("use only properties that exist, and no colors of their own", () => {
+		const known = roleProperties(resolveRoles(EXAMPLE));
+		for (const { id, html, css } of SPECIMENS) {
+			for (const [, name] of `${html}${css}`.matchAll(/var\((--role-[\w-]+)/g))
+				expect(known.has(name ?? ""), `${id} uses ${name}`).toBe(true);
+			expect(`${html}${css}`, id).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
+		}
+	});
+});

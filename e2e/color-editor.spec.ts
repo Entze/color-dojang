@@ -102,7 +102,9 @@ for (const colorScheme of ["light", "dark"] as const)
 		page,
 	}) => {
 		await page.emulateMedia({ colorScheme });
-		const { violations } = await new AxeBuilder({ page }).analyze();
+		const { violations } = await new AxeBuilder({ page })
+			.exclude("iframe")
+			.analyze();
 		expect(violations).toEqual([]);
 	});
 

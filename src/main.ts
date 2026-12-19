@@ -5,6 +5,7 @@ import { createColorEditor } from "./ui/color-editor.ts";
 import { createContrastPanel } from "./ui/contrast-panel.ts";
 import { keepFocus } from "./ui/dom.ts";
 import { createPalettePanel } from "./ui/palette-panel.ts";
+import { createSpecimenPanel } from "./ui/specimen-panel.ts";
 
 const app = document.querySelector("#app");
 if (!app) throw new Error("the page has no #app element");
@@ -13,7 +14,11 @@ const store = new Store(EXAMPLE, "c3");
 let shown: string | undefined;
 
 const palettePanel = createPalettePanel(store);
-const panels = [palettePanel, createContrastPanel(store)];
+const panels = [
+	palettePanel,
+	createContrastPanel(store),
+	createSpecimenPanel(store),
+];
 const editor = createColorEditor("#2f6f5e", (color) => {
 	if (store.selected)
 		store.change(recolor(store.palette, store.selected, color), store.selected);
