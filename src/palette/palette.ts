@@ -80,15 +80,21 @@ function unusedName(palette: Palette): string {
 		if (!isNameTaken(palette, `color ${i}`)) return `color ${i}`;
 }
 
+/** The highest number in an id since the application was started. */
 let highest = 0;
 
+function noteIds(palette: Palette): void {
+	for (const { id } of palette.colors)
+		highest = Math.max(highest, Number(id.slice(1)));
+}
+
 /**
- * An id that was not used since the application was started, not even by a color
- * that was removed. Undo can bring that one back, and whatever refers to it.
+ * An id that was not used before, not even by a color that was removed. Undo can
+ * bring that one back, and whatever refers to it.
  */
 function unusedId(palette: Palette): string {
-	const numbers = palette.colors.map(({ id }) => Number(id.slice(1)));
-	highest = Math.max(highest, ...numbers) + 1;
+	noteIds(palette);
+	highest += 1;
 	return `c${highest}`;
 }
 
@@ -111,6 +117,7 @@ export function addColor(
 
 /** Removes a color along with everything that refers to it. */
 export function removeColor(palette: Palette, id: string): Palette {
+	noteIds(palette);
 	return {
 		...palette,
 		colors: palette.colors.filter((color) => color.id !== id),

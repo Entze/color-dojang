@@ -157,6 +157,21 @@ test("a constraint comes back together with its color", async ({ page }) => {
 	);
 });
 
+test("a new color does not inherit the constraint of a removed one", async ({
+	page,
+}) => {
+	// The last color has the highest id, and nothing was added before.
+	await constrain(page, "highlight", "at least", "3");
+	await page
+		.getByRole("button", { name: "Remove highlight", exact: true })
+		.click();
+	await page.getByRole("button", { name: "Add color" }).click();
+	await expect(
+		page.getByRole("button", { name: "Edit color 5" }),
+	).toBeVisible();
+	await expect(panel(page).getByRole("listitem")).toHaveCount(0);
+});
+
 test("the shortcut for undo works in the field for the ratio", async ({
 	page,
 }) => {
