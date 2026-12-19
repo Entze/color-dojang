@@ -131,6 +131,7 @@ test("text stays readable when the background is removed", async ({ page }) => {
 
 test("the focus stays in the specimen when a link is activated", async ({
 	page,
+	browserName,
 }) => {
 	await page.locator(".stage").scrollIntoViewIfNeeded();
 	const link = specimen(page).getByRole("link", { name: "Products" });
@@ -139,8 +140,11 @@ test("the focus stays in the specimen when a link is activated", async ({
 		document.querySelector("iframe")?.setAttribute("data-old", "");
 	});
 	await page.keyboard.press("Enter");
-	await expect(page.locator("iframe[data-old]")).toHaveCount(0);
+	// Firefox leaves the frame as it is, the others load an empty page into it.
+	if (browserName !== "firefox")
+		await expect(page.locator("iframe[data-old]")).toHaveCount(0);
 	await expect(page.locator("iframe:not([aria-hidden])")).toBeFocused();
+	await expect(specimen(page).getByText("Set sail this summer")).toBeVisible();
 });
 
 test("no specimen is wider than a narrow frame", async ({ page }) => {
