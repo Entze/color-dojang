@@ -144,6 +144,8 @@ export function createPalettePanel(store: Store): Panel {
 	// A field has its own undo while it holds an edit that was not accepted yet.
 	document.addEventListener("keydown", (event) => {
 		const target = event.target;
+		// A text area has no accepted value, so it always keeps its own undo.
+		if (target instanceof HTMLTextAreaElement) return;
 		if (
 			target instanceof HTMLInputElement &&
 			["text", "number"].includes(target.type) &&
