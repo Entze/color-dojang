@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-19
+
 ### Fixed
 
 - Very dark colors in simulated specimens are no longer imprecise in browsers based on Firefox or WebKit.
@@ -104,7 +106,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Select colors by their OKLCH, HWB, HSL, HSV or RGB coordinates or in CSS notation.
 
-[Unreleased]: https://github.com/Entze/color-dojang/compare/0.13.0...HEAD
+[Unreleased]: https://github.com/Entze/color-dojang/compare/0.13.1...HEAD
+[0.13.1]: https://github.com/Entze/color-dojang/compare/0.13.0...0.13.1
 [0.13.0]: https://github.com/Entze/color-dojang/compare/0.12.0...0.13.0
 [0.12.0]: https://github.com/Entze/color-dojang/compare/0.11.1...0.12.0
 [0.11.1]: https://github.com/Entze/color-dojang/compare/0.11.0...0.11.1
