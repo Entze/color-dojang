@@ -67,8 +67,9 @@ export function createColorEditor(
 				const entered = number.valueAsNumber;
 				if (Number.isNaN(entered)) return;
 				const value = Math.min(max, Math.max(0, entered));
-				edit(i, value, number);
-				if (value !== entered) tell(`${label} ranges from 0 to ${max}.`);
+				const limited =
+					value === entered ? "" : `${label} ranges from 0 to ${max}.`;
+				edit(i, value, number, limited);
 			});
 			number.addEventListener("change", () => renderValues());
 			return { range, number };
@@ -90,12 +91,17 @@ export function createColorEditor(
 		);
 	}
 
-	function edit(index: number, value: number, source?: HTMLInputElement): void {
+	function edit(
+		index: number,
+		value: number,
+		source?: HTMLInputElement,
+		news = "",
+	): void {
 		values = values.map((old, i) =>
 			i === index ? value : old,
 		) as unknown as Coordinates;
 		color = fromCoordinates(values, schema);
-		tell(isDisplayable(values, schema) ? "" : MOVED);
+		tell(isDisplayable(values, schema) ? news : `${news} ${MOVED}`.trim());
 		text.removeAttribute("aria-invalid");
 		text.value = color;
 		renderValues(source);

@@ -79,6 +79,7 @@ describe("parseColor", () => {
 		["rgb(none 128 0)", "#008000"],
 		["OKLCH(100% 0 0)", "#ffffff"],
 		["oklch(150% 0 0)", "#ffffff"],
+		["hwb(120 150% 50%)", "#bfbfbf"],
 	])("reads %j as %s", (text, color) => {
 		expect(parseColor(text)).toEqual({ color, moved: false });
 	});
@@ -97,6 +98,10 @@ describe("parseColor", () => {
 });
 
 describe("convertCoordinates", () => {
+	it("does not invent a hue for a gray", () => {
+		expect(convertCoordinates([60, 0, 0], "oklch", "hsl")[0]).toBe(0);
+	});
+
 	it("keeps the hue of a gray", () => {
 		const hsv = convertCoordinates([164, 0, 50], "hsl", "hsv");
 		expect(hsv[0]).toBeCloseTo(164, 0);

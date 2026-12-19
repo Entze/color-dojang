@@ -146,3 +146,13 @@ test("a gray keeps its hue when the schema changes", async ({ page }) => {
 		"164",
 	);
 });
+
+test("a limited number can also lead to a color outside of sRGB", async ({
+	page,
+}) => {
+	await page.getByRole("spinbutton", { name: "Chroma" }).fill("5");
+	await expect(page.getByRole("status")).toContainText("ranges from 0 to 0.33");
+	await expect(page.getByRole("status")).toContainText(
+		"nearest displayable color",
+	);
+});

@@ -128,7 +128,7 @@ export interface Reading {
 const CSS_LIMITS: Readonly<Record<string, Readonly<Record<string, number>>>> = {
 	rgb: { r: 1, g: 1, b: 1 },
 	hsl: { s: 1, l: 1 },
-	hwb: { w: 1, b: 1 },
+	hwb: { w: Number.POSITIVE_INFINITY, b: Number.POSITIVE_INFINITY },
 	oklch: { l: 1, c: Number.POSITIVE_INFINITY },
 	lch: { l: 100, c: Number.POSITIVE_INFINITY },
 	oklab: { l: 1 },
@@ -218,8 +218,10 @@ export function convertCoordinates(
 	const converted = toCoordinates(color, to);
 	const { r, g, b } = rgbOf(color);
 	const vivid = VIVID[from];
-	if (r !== g || g !== b || !vivid || hueIndex(to) === -1) return converted;
-	const tinted = fromCoordinates(vivid(values[hueIndex(from)] ?? 0), from);
+	const entered = values[hueIndex(from)] ?? 0;
+	if (r !== g || g !== b || !vivid || entered === 0 || hueIndex(to) === -1)
+		return converted;
+	const tinted = fromCoordinates(vivid(entered), from);
 	const hue = toCoordinates(tinted, to)[hueIndex(to)] ?? 0;
 	return converted.map((value, i) =>
 		i === hueIndex(to) ? hue : value,
