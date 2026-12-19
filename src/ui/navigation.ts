@@ -15,6 +15,8 @@ export function createNavigation(
 				const heading = element.querySelector("h2");
 				const link = el("a", { href: `#${heading?.id}` }, label);
 				link.addEventListener("click", (event) => {
+					// The user wants a new tab or window.
+					if (event.ctrlKey || event.metaKey || event.shiftKey) return;
 					// The address may contain a shared palette, which has to stay there.
 					event.preventDefault();
 					if (!heading) return;
@@ -26,5 +28,12 @@ export function createNavigation(
 			}),
 		),
 	);
+	// The list can have several lines, and the page keeps clear of all of them.
+	new ResizeObserver(() => {
+		document.documentElement.style.setProperty(
+			"--parts-height",
+			`${navigation.offsetHeight}px`,
+		);
+	}).observe(navigation);
 	return navigation;
 }

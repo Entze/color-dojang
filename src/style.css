@@ -547,8 +547,9 @@ canvas {
 		border-bottom: 1px solid var(--line);
 	}
 
-	.panel {
-		scroll-margin-top: 4rem;
+	/* Also when the browser scrolls to a focused control. */
+	html {
+		scroll-padding-top: calc(var(--parts-height, 3.5rem) + 1rem);
 	}
 }
 

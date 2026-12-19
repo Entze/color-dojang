@@ -83,3 +83,47 @@ test("small screens have the list at the top, and words stay whole", async ({
 		),
 	).toBe(true);
 });
+
+test("the bar never covers the focused control", async ({ page }) => {
+	// A low window leaves the least space next to the bar.
+	await page.setViewportSize({ width: 1280, height: 480 });
+	await page.getByRole("link", { name: "Source code" }).focus();
+	const hidden: string[] = [];
+	for (let i = 0; i < 200; i++) {
+		await page.keyboard.press("Shift+Tab");
+		const state = await page.evaluate(() => {
+			const { activeElement } = document;
+			const bar = document.querySelector(".parts");
+			if (!bar || !activeElement || activeElement === document.body)
+				return "end";
+			if (bar.contains(activeElement)) return "end";
+			const covered =
+				activeElement.getBoundingClientRect().bottom <=
+				bar.getBoundingClientRect().bottom;
+			return covered
+				? (activeElement.getAttribute("aria-label") ?? activeElement.id)
+				: "";
+		});
+		if (state === "end") break;
+		if (state) hidden.push(state);
+	}
+	expect(hidden).toEqual([]);
+});
+
+test("a bar with several lines does not cover the headings", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 768, height: 600 });
+	await page.addStyleTag({
+		content: "* { letter-spacing: 0.12em; word-spacing: 0.16em }",
+	});
+	await list(page).getByRole("link", { name: "Trial" }).click();
+	const heading = page.getByRole("heading", { level: 2, name: "Trial" });
+	await expect
+		.poll(async () => {
+			const bar = await list(page).boundingBox();
+			const box = await heading.boundingBox();
+			return (box?.y ?? 0) - ((bar?.y ?? 0) + (bar?.height ?? 0));
+		})
+		.toBeGreaterThanOrEqual(0);
+});
