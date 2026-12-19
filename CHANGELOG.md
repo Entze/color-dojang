@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Export a palette as CSS, SCSS or JSON in the coordinate schema of your choice.
+
 ## [0.5.0] - 2026-12-19
 
 ### Added
