@@ -129,6 +129,21 @@ test("links of a loaded page do not fill the history", async ({ page }) => {
 
 for (const [html, css, told] of [
 	[
+		'<link rel="icon" href="data:,"><template><img src="https://a.example/x"></template>',
+		"",
+		"Nothing was found that had to be blocked.",
+	],
+	[
+		"<p>data import</p>",
+		'@import "data:text/css,p{}";',
+		"Blocked: 1 external resource.",
+	],
+	[
+		'<svg><image><set attributeName="href" to="https://a.example/x"/></image></svg>',
+		"",
+		"Blocked: 1 external resource.",
+	],
+	[
 		'<div><template shadowrootmode="open"><script>1</script><img src="https://a.example/x"><iframe src="https://a.example"></iframe></template></div>',
 		"",
 		"Blocked: 1 script, 1 external resource, 1 embedded page.",
@@ -201,6 +216,49 @@ test("harmless attributes and the root element are kept in every view", async ({
 		);
 		await expect(frame.getByText("x")).toHaveCSS("font-size", "20px");
 		await expect(frame.locator("html")).toHaveAttribute("lang", "de");
+	}
+});
+
+test("a file with thousands of lines opens at once", async ({ page }) => {
+	// Chromium needs more than ten seconds if such a text can be undone.
+	test.setTimeout(10_000);
+	const lines = Array.from({ length: 4000 }, (_, i) => `.a${i} {}`);
+	await panel(page).getByLabel("HTML", { exact: true }).fill("<p>long</p>");
+	await panel(page)
+		.getByLabel("Open a file for CSS")
+		.setInputFiles({
+			name: "long.css",
+			mimeType: "text/css",
+			buffer: Buffer.from(`${lines.join("\n")}\np { color: rgb(7, 8, 9) }`),
+		});
+	await expect(specimen(page).getByText("long")).toHaveCSS(
+		"color",
+		"rgb(7, 8, 9)",
+	);
+});
+
+test("the page cannot turn off the simulation", async ({ page }) => {
+	await panel(page).getByRole("checkbox", { name: "Protan (red)" }).check();
+	const frame = page.locator(
+		'iframe[title="Specimen: Your own page, Protan (red)"]:not([aria-hidden])',
+	);
+	for (const [i, style] of [
+		"--x:(",
+		"--x:{a",
+		"--x:url(a",
+		"filter:none!important",
+	].entries()) {
+		await load(page, `<html style='${style}'><p>number ${i}</p></html>`);
+		await expect(frame.contentFrame().getByText(`number ${i}`)).toBeVisible();
+		// Firefox filters the frame, the others the page inside of it.
+		const inside = await frame
+			.contentFrame()
+			.locator("html")
+			.evaluate((html) => getComputedStyle(html).filter);
+		const outside = await frame.evaluate(
+			(element) => getComputedStyle(element).filter,
+		);
+		expect(`${inside} ${outside}`, style).toContain("url(");
 	}
 });
 

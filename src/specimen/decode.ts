@@ -7,8 +7,9 @@ const MARKS: readonly (readonly [string, readonly number[]])[] = [
 ];
 
 /**
- * Reads a file in the encoding that it names, as browsers do. Without a name it
- * is UTF-8, or Windows-1252 if it is not valid as UTF-8.
+ * Reads a file in the encoding that it names, as browsers do: wrong bytes become
+ * replacement characters. Without a name it is UTF-8, or Windows-1252 if it is
+ * not valid as UTF-8.
  */
 export function decode(bytes: Uint8Array): string {
 	const marked = MARKS.find(([, mark]) =>
@@ -18,13 +19,18 @@ export function decode(bytes: Uint8Array): string {
 	const named =
 		/^@charset "([\w-]+)";/i.exec(start)?.[1] ??
 		/<meta[^>]+charset\s*=\s*["']?\s*([\w-]+)/i.exec(start)?.[1];
-	for (const label of [marked, named, "utf-8"]) {
-		if (!label) continue;
+	// A name that can be read byte by byte cannot be that of UTF-16.
+	const label = marked ?? (named && /^utf-16/i.test(named) ? "utf-8" : named);
+	if (label) {
 		try {
-			return new TextDecoder(label, { fatal: true }).decode(bytes);
+			return new TextDecoder(label).decode(bytes);
 		} catch {
-			// The name is unknown or wrong, so the next one is tried.
+			// Nobody knows this name, so it is treated as missing.
 		}
 	}
-	return new TextDecoder("windows-1252").decode(bytes);
+	try {
+		return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+	} catch {
+		return new TextDecoder("windows-1252").decode(bytes);
+	}
 }

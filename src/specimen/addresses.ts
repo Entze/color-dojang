@@ -40,34 +40,30 @@ function readString(
 	return { value: decodeEscapes(css.slice(start + 1, i)), end: i + 1 };
 }
 
+export interface CssAddress {
+	readonly address: string;
+	/** Whether it leads to another style sheet. */
+	readonly isImport: boolean;
+}
+
 /** The addresses in a style sheet or declaration, as a browser would read them. */
-export function findInCss(css: string): string[] {
-	const found: string[] = [];
+export function findInCss(css: string): CssAddress[] {
+	const found: CssAddress[] = [];
 	/** The functions that contain the current position. */
 	const open: string[] = [];
 	let rule = "";
 	let i = 0;
-	const skipSpace = () => {
-		for (;;) {
-			const space = /^(?:\s+|\/\*[\s\S]*?(?:\*\/|$))/.exec(
-				css.slice(i, i + 4096),
-			);
-			if (!space) return;
-			i += space[0].length;
-			if (space[0].startsWith("/*") && !space[0].endsWith("*/")) {
-				const end = css.indexOf("*/", i);
-				i = end === -1 ? css.length : end + 2;
-			}
-		}
-	};
 	const add = (address: string) => {
 		// A namespace looks like an address, but it is only a name.
-		if (rule !== "namespace") found.push(address);
+		if (rule !== "namespace")
+			found.push({ address, isImport: rule === "import" });
 	};
 	while (i < css.length) {
 		const char = css[i] ?? "";
-		if (css.startsWith("/*", i)) skipSpace();
-		else if (char === '"' || char === "'") {
+		if (css.startsWith("/*", i)) {
+			const end = css.indexOf("*/", i + 2);
+			i = end === -1 ? css.length : end + 2;
+		} else if (char === '"' || char === "'") {
 			const { value, end } = readString(css, i);
 			i = end;
 			if (rule === "import" && open.length === 0) {

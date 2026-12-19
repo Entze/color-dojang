@@ -28,12 +28,27 @@ describe("findInCss", () => {
 		["\\", []],
 		["", []],
 	])("reads %j", (css, expected) => {
-		expect(findInCss(css)).toEqual(expected);
+		expect(findInCss(css).map(({ address }) => address)).toEqual(expected);
 	});
 
 	it("reads long sheets with long comments quickly", () => {
 		const css = `/*${"x".repeat(100_000)}*/${"a{b:c(d) 'e'}".repeat(50_000)}url(//a)`;
-		expect(findInCss(css)).toEqual(["//a"]);
+		expect(findInCss(css)).toEqual([{ address: "//a", isImport: false }]);
+	});
+
+	it("finds the end of a comment of any length", () => {
+		for (const length of [0, 1, 4093, 4094, 4095, 4096, 4097])
+			expect(findInCss(`/*${"x".repeat(length)}*/a{b:url(//a)}`)).toHaveLength(
+				1,
+			);
+	});
+
+	it("tells imports from other addresses", () => {
+		const css = "@import url(data:,a);a{b:url(data:,b)}";
+		expect(findInCss(css).map(({ isImport }) => isImport)).toEqual([
+			true,
+			false,
+		]);
 	});
 });
 
@@ -62,6 +77,16 @@ describe("addresses", () => {
 });
 
 describe("decode", () => {
+	it("reads wrong bytes and impossible names as browsers do", () => {
+		const utf8 = (text: string) => [...Buffer.from(text, "utf8")];
+		const named = '<meta charset="utf-8">ö';
+		expect(decode(new Uint8Array([...utf8(named), 0xff]))).toBe(
+			`${named}\ufffd`,
+		);
+		const wrong = '<meta charset="utf-16">ö';
+		expect(decode(new Uint8Array(utf8(wrong)))).toBe(wrong);
+	});
+
 	const bytes = (text: string, encoding: BufferEncoding) =>
 		new Uint8Array(Buffer.from(text, encoding));
 	it.each([

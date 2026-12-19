@@ -109,9 +109,8 @@ describe("buildDocument", () => {
 			lang: "de",
 		};
 		const html = buildDocument(content, new Map(), "protan");
-		expect(html).toContain(
-			'<html lang="de" style="font-family: &quot;a&lt;b&quot;;filter:url(',
-		);
+		expect(html).toContain('<html lang="de" style="filter:url(');
+		expect(html).toContain(';font-family: &quot;a&lt;b&quot;">');
 		expect(buildDocument({ html: "", css: "" }, new Map())).toContain(
 			'<html lang="en" style="">',
 		);

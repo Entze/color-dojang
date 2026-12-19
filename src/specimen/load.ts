@@ -31,7 +31,10 @@ class Counter {
 	forms = 0;
 
 	css(text: string): void {
-		this.external += findInCss(text).filter((a) => !isInline(a)).length;
+		// The policy does not allow data addresses for style sheets.
+		this.external += findInCss(text).filter(
+			({ address, isImport }) => isImport || !isInline(address),
+		).length;
 	}
 
 	describe(): string[] {
@@ -55,8 +58,13 @@ function cleanElement(element: Element, counter: Counter): boolean {
 	else if (element.matches(FRAMES)) counter.frames += 1;
 	else if (name === "link") {
 		const rel = element.getAttribute("rel") ?? "";
-		if (LOADING.test(rel) && element.matches("[href], [imagesrcset]"))
-			counter.external += 1;
+		const href = element.getAttribute("href") ?? "";
+		const images = findInSrcset(element.getAttribute("imagesrcset") ?? "");
+		// The policy does not allow data addresses for style sheets.
+		const isBlocked =
+			![href, ...images].every(isInline) ||
+			(/\bstylesheet\b/i.test(rel) && href.trim() !== "");
+		if (LOADING.test(rel) && isBlocked) counter.external += 1;
 	} else if (name === "meta" && element.hasAttribute("http-equiv")) {
 		if (element.getAttribute("http-equiv")?.toLowerCase() === "refresh")
 			counter.external += 1;
@@ -69,6 +77,11 @@ function cleanElement(element: Element, counter: Counter): boolean {
 			(attribute) => element.getAttribute(attribute)?.split(";") ?? [],
 		);
 		if (addresses.some(isScript)) counter.scripts += 1;
+		else if (
+			!(element.parentElement instanceof SVGAElement) &&
+			!addresses.every(isInline)
+		)
+			counter.external += 1;
 	} else if (name !== "base") return false;
 	element.remove();
 	return true;
@@ -121,8 +134,13 @@ function clean(root: ParentNode, counter: Counter): void {
 		// Its ancestor may have been removed in the meantime.
 		if (!root.contains(element) || cleanElement(element, counter)) continue;
 		if (element.localName === "style") counter.css(element.textContent ?? "");
-		// A template can become a shadow tree, which is as alive as the rest.
-		if (element instanceof HTMLTemplateElement) clean(element.content, counter);
+		// A template can become a shadow tree, which is as alive as the rest. Any
+		// other template is cleaned as well, but nothing in it would be loaded.
+		if (element instanceof HTMLTemplateElement)
+			clean(
+				element.content,
+				element.hasAttribute("shadowrootmode") ? counter : new Counter(),
+			);
 		for (const attribute of [...element.attributes])
 			cleanAttribute(element, attribute, counter);
 	}
@@ -136,6 +154,8 @@ export function prepare(html: string, css: string): Loaded {
 	clean(page, counter);
 
 	const root = page.documentElement;
+	// The simulation needs this property, and nothing may replace it.
+	root.style.removeProperty("filter");
 	const rootStyle = root.style.cssText;
 	const lang = root.lang;
 	root.removeAttribute("style");

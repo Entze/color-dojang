@@ -3,14 +3,23 @@ import { decode } from "../specimen/decode.ts";
 import { type Loaded, prepare } from "../specimen/load.ts";
 import { button, el, uniqueId } from "./dom.ts";
 
-/** Replaces the text so that the undo of the browser can bring back the old one. */
+const MAX_LINES = 200;
+
+/**
+ * Replaces the text so that the undo of the browser can bring back the old one.
+ * Chromium needs quadratic time in the number of lines for that, so long texts
+ * are replaced without it.
+ */
 function replaceText(area: HTMLTextAreaElement, text: string): void {
-	area.focus();
-	area.select();
-	// Slow for very long texts, and not available everywhere.
-	const replaced =
-		text.length < 200_000 && document.execCommand("insertText", false, text);
-	if (!replaced) area.value = text;
+	const isShort = (value: string) =>
+		value.length < 200_000 &&
+		value.split("\n", MAX_LINES + 1).length <= MAX_LINES;
+	if (isShort(text) && isShort(area.value)) {
+		area.focus();
+		area.select();
+		if (document.execCommand("insertText", false, text)) return;
+	}
+	area.value = text;
 }
 
 /** Lets the user enter or open an HTML snippet and a CSS sheet. */
