@@ -114,7 +114,7 @@ test("the artist is told if no color is available", async ({ page }) => {
 	);
 	await constrain(page, "background", "at most", "4");
 	await expect(panel(page).locator(".verdict")).toContainText(
-		"No color meets all constraints.",
+		"No color on the map meets all constraints.",
 	);
 	await expect(button(page, "Add this color")).toHaveAttribute(
 		"aria-disabled",
@@ -140,4 +140,30 @@ test("the panel is accessible and fits on narrow screens", async ({ page }) => {
 			() => document.documentElement.scrollWidth <= window.innerWidth,
 		),
 	).toBe(true);
+});
+
+test("a constraint comes back together with its color", async ({ page }) => {
+	await constrain(page, "accent", "at least", "3");
+	await page
+		.getByRole("button", { name: "Remove accent", exact: true })
+		.click();
+	await expect(panel(page).getByRole("listitem")).toHaveCount(0);
+	await page.getByRole("button", { name: "Add color" }).click();
+	await expect(panel(page).getByRole("listitem")).toHaveCount(0);
+	for (let i = 0; i < 2; i++)
+		await page.getByRole("button", { name: "Undo" }).click();
+	await expect(panel(page).getByRole("listitem")).toContainText(
+		"Contrast with accent: at least 3:1",
+	);
+});
+
+test("the shortcut for undo works in the field for the ratio", async ({
+	page,
+}) => {
+	await constrain(page, "accent", "at least", "3");
+	await page.getByRole("button", { name: "Add color" }).click();
+	await panel(page).getByLabel("Contrast ratio (x:1)").press("ControlOrMeta+z");
+	await expect(page.getByRole("button", { name: "Edit color 6" })).toHaveCount(
+		0,
+	);
 });

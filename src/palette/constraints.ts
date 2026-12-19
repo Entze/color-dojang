@@ -22,7 +22,9 @@ export interface ContrastConstraint {
 export const COLUMNS = 72;
 export const ROWS = 41;
 export const MAX_CHROMA = 0.32;
-const CHROMA_STEP = 0.04;
+export const CHROMA_STEP = 0.01;
+/** Colors that lose more chroma than this by rounding are left out. */
+const MAX_LOSS = 0.02;
 
 export interface Cell {
 	readonly hue: number;
@@ -40,7 +42,7 @@ function colorAt(values: Coordinates): Hex | undefined {
 	if (!isDisplayable(values, "oklch")) return undefined;
 	const color = fromCoordinates(values, "oklch");
 	const lost = Math.abs(toCoordinates(color, "oklch")[1] - values[1]);
-	return lost < CHROMA_STEP / 2 ? color : undefined;
+	return lost < MAX_LOSS ? color : undefined;
 }
 
 const maps = new Map<number, readonly Cell[]>();
@@ -86,7 +88,7 @@ export function createTest(
 		});
 }
 
-/** The chroma closest to the given one at which a color is available. */
+/** The chroma closest to the given one at which the map has an available color. */
 export function findChroma(
 	test: (cell: Cell) => boolean,
 	near: number,

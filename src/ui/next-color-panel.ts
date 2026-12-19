@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
 	type Cell,
+	CHROMA_STEP,
 	COLUMNS,
 	type ContrastConstraint,
 	cellsAt,
@@ -19,6 +20,7 @@ import {
 	focusedChild,
 	type Panel,
 	setInert,
+	setText,
 	uniqueId,
 } from "./dom.ts";
 
@@ -53,8 +55,8 @@ export function createNextColorPanel(store: Store): Panel {
 		min: "1",
 		max: "21",
 		step: "any",
-		value: "4.5",
 	});
+	setText(ratio, "4.5");
 	const news = el("p", { className: "message" });
 	news.setAttribute("aria-live", "polite");
 	const constrain = button("Add constraint", () => {
@@ -71,6 +73,7 @@ export function createNextColorPanel(store: Store): Panel {
 				ratio: entered,
 			},
 		];
+		setText(ratio, ratio.value);
 		render();
 		news.textContent = "The constraint was added.";
 	});
@@ -80,7 +83,7 @@ export function createNextColorPanel(store: Store): Panel {
 		id: uniqueId("chroma"),
 		min: "0",
 		max: String(MAX_CHROMA),
-		step: "0.01",
+		step: String(CHROMA_STEP),
 		value: String(chroma),
 	});
 	slider.addEventListener("input", () => {
@@ -126,7 +129,7 @@ export function createNextColorPanel(store: Store): Panel {
 	function summary(): string {
 		if (cellsAt(chroma).some(test)) return "Some colors are available.";
 		return findChroma(test, chroma) === undefined
-			? "No color meets all constraints. Remove or relax one of them."
+			? "No color on the map meets all constraints. Remove or relax one of them."
 			: "No color is available at this chroma, but at another one.";
 	}
 
@@ -171,9 +174,11 @@ export function createNextColorPanel(store: Store): Panel {
 		const available = cell !== undefined && test(cell);
 		swatch.style.backgroundColor = cell?.color ?? "transparent";
 		const place = `lightness ${cell?.lightness}%, hue ${cell?.hue}°`;
-		position.textContent = !cell?.color
+		const found = !cell?.color
 			? `✗ sRGB has no color here: ${place}`
 			: `${available ? "✓ Available" : "✗ Not available"}: ${cell.color}, ${place}`;
+		// Screen readers would announce the same text again.
+		if (position.textContent !== found) position.textContent = found;
 		const text = summary();
 		if (availability.textContent !== text) availability.textContent = text;
 		setInert(add, !available);
@@ -183,8 +188,10 @@ export function createNextColorPanel(store: Store): Panel {
 	canvas.addEventListener("keydown", (event) => {
 		if (event.ctrlKey || event.metaKey || event.altKey) return;
 		const move = MOVES[event.key];
-		if (event.key === "Enter") add.click();
-		else if (move) {
+		if (event.key === "Enter") {
+			// Holding the key must not add the color again and again.
+			if (!event.repeat) add.click();
+		} else if (move) {
 			const column = ((cursor % COLUMNS) + move[0] + COLUMNS) % COLUMNS;
 			const row = Math.floor(cursor / COLUMNS) + move[1];
 			cursor = Math.min(ROWS - 1, Math.max(0, row)) * COLUMNS + column;
@@ -211,8 +218,8 @@ export function createNextColorPanel(store: Store): Panel {
 
 	function render(): void {
 		const { colors } = store.palette;
-		// A constraint on a removed color has lost its meaning.
-		constraints = constraints.filter(({ color }) =>
+		// The others stay, because undo can bring their colors back.
+		const active = constraints.filter(({ color }) =>
 			colors.some(({ id }) => id === color),
 		);
 		const chosen = reference.value;
@@ -223,11 +230,11 @@ export function createNextColorPanel(store: Store): Panel {
 		setInert(constrain, colors.length === 0);
 
 		list.replaceChildren(
-			...constraints.map((constraint) => {
+			...active.map((constraint) => {
 				const name = colors.find(({ id }) => id === constraint.color)?.name;
 				const text = `Contrast with ${name}: ${LIMITS[constraint.limit]} ${constraint.ratio}:1`;
 				const remove = button("Remove", () => {
-					const index = constraints.indexOf(constraint);
+					const index = active.indexOf(constraint);
 					constraints = constraints.filter((other) => other !== constraint);
 					render();
 					focus(index);
@@ -237,7 +244,7 @@ export function createNextColorPanel(store: Store): Panel {
 				return el("li", {}, text, remove);
 			}),
 		);
-		list.hidden = constraints.length === 0;
+		list.hidden = active.length === 0;
 		news.textContent = "";
 		test = createTest(store.palette, constraints);
 		draw();

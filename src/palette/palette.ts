@@ -80,9 +80,16 @@ function unusedName(palette: Palette): string {
 		if (!isNameTaken(palette, `color ${i}`)) return `color ${i}`;
 }
 
+let highest = 0;
+
+/**
+ * An id that was not used since the application was started, not even by a color
+ * that was removed. Undo can bring that one back, and whatever refers to it.
+ */
 function unusedId(palette: Palette): string {
 	const numbers = palette.colors.map(({ id }) => Number(id.slice(1)));
-	return `c${Math.max(0, ...numbers) + 1}`;
+	highest = Math.max(highest, ...numbers) + 1;
+	return `c${highest}`;
 }
 
 /** A color whose hue is far away from the last one, as a start for editing. */

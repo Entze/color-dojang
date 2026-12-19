@@ -82,10 +82,16 @@ describe("searching", () => {
 		const test = createTest(white, [minimum("c2", 14)]);
 		const found = findChroma(test, 0.32) ?? Number.NaN;
 		expect(cellsAt(found).some(test)).toBe(true);
-		for (let chroma = 0.32; chroma > found + 0.001; chroma -= 0.04)
+		for (let chroma = 0.32; chroma > found + 0.001; chroma -= 0.01)
 			expect(cellsAt(Number(chroma.toFixed(2))).some(test)).toBe(false);
 		const impossible = [minimum("c1", 5), maximum("c1", 4)];
 		expect(findChroma(createTest(white, impossible), 0.1)).toBeUndefined();
+	});
+
+	it("misses no chroma that the slider can reach", () => {
+		const test = createTest(EXAMPLE, [minimum("c1", 5.2), maximum("c1", 5.21)]);
+		const found = findChroma(test, 0.12) ?? Number.NaN;
+		expect(cellsAt(found).some(test)).toBe(true);
 	});
 
 	it("finds the closest cell across the edge of the hues", () => {
