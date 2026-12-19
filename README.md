@@ -12,7 +12,7 @@ Export the palette as CSS custom properties, SCSS variables or JSON, with coordi
 
 To build a palette one color after another, constrain the next color by its contrast to the others. The color space then shows which colors are available.
 
-Saved palettes stay in your browser. They are not sent to a server.
+Saved palettes stay in your browser. They are not sent to a server. To share a palette, copy its link: it contains the whole palette.
 
 ## Development
 
