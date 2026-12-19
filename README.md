@@ -2,6 +2,13 @@
 
 Explore and create beautiful, functional and barrier-free color palettes in your browser.
 
+<a href="https://0rwx.com/">
+  <picture>
+    <source srcset=".github/images/AI-X-dark.svg" media="(prefers-color-scheme: dark)">
+    <img src=".github/images/AI-X-light.svg" alt="AI:X, the 0rwx label EXECUTE" height="64">
+  </picture>
+</a>
+
 ## Usage
 
 Open <https://entze.github.io/color-dojang/>. You can compose a palette from named colors and select each color by its OKLCH, HWB, HSL, HSV or RGB coordinates or in CSS notation. color-dojang shows the contrast between the colors and checks the minimum contrast that you require for pairs of them. It also shows which colors of a group look too similar to people with protan, deutan or tritan color vision deficiency (CVD).
