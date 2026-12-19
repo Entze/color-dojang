@@ -23,6 +23,8 @@ notice.setAttribute("role", "status");
 /** The palette that the notice and the address are about. */
 let linked: Palette | undefined;
 let opening = false;
+/** What the notice says, or will say as soon as the start is over. */
+let news = "";
 
 /** Reads the palette in the address, if there is one, and says what to tell the user. */
 function readAddress(): { palette?: Palette; news: string } {
@@ -42,7 +44,7 @@ const store = start.palette
 	: new Store({ ...EXAMPLE, key: newKey() }, "c3");
 // The user followed another link in the same tab. Undo leads back.
 window.addEventListener("hashchange", () => {
-	const { palette, news } = readAddress();
+	const { palette, news: found } = readAddress();
 	opening = true;
 	// An unfinished edit belongs to the palette that is still open.
 	if (document.activeElement instanceof HTMLElement)
@@ -50,6 +52,7 @@ window.addEventListener("hashchange", () => {
 	if (palette) store.change(palette);
 	opening = false;
 	linked = store.palette;
+	news = found;
 	notice.textContent = news;
 });
 
@@ -57,7 +60,8 @@ window.addEventListener("hashchange", () => {
 function forgetLink(): void {
 	if (opening || store.palette === linked) return;
 	linked = store.palette;
-	notice.textContent = "";
+	news = "";
+	notice.textContent = news;
 	if (readLink(location.hash, "") !== "none")
 		history.replaceState(null, "", location.pathname + location.search);
 }
@@ -136,9 +140,11 @@ app.before(navigation);
 app.append(notice, first ?? "", editor.element, ...others);
 render();
 linked = store.palette;
-// Screen readers announce changes of an element that they already know.
+news = start.news;
+// Screen readers announce changes of an element that they already know. The news
+// may be different by then, for example if another link was followed.
 requestAnimationFrame(() =>
 	requestAnimationFrame(() => {
-		if (store.palette === linked) notice.textContent = start.news;
+		if (notice.textContent !== news) notice.textContent = news;
 	}),
 );
