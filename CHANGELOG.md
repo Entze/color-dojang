@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Go to every part of the application with a list, which stays visible on larger screens. The parts are in the order in which a palette is made.
+
+### Fixed
+
+- The table of groups no longer breaks words on small screens.
+
 ## [0.11.1] - 2026-12-19
 
 ### Fixed

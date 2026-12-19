@@ -52,6 +52,10 @@ Two colors overlap if their color difference is below the threshold of their gro
 
 An ordered list of named colors that are meant to be used together.
 
+## Part
+
+A section of the application for one step in the work on a palette. The parts are Palette, Next Color, Contrast, Groups, Trial, Saved Palettes, Export and Share. The editor for the coordinates of a color belongs to the part Palette.
+
 ## Requirement
 
 The minimum contrast that a pair of colors in a palette has to have.
