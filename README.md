@@ -8,6 +8,8 @@ Open <https://entze.github.io/color-dojang/>. You can compose a palette from nam
 
 Trial your palette on example widgets and sites. color-dojang assigns the colors to roles such as background, text and accent by their names, and you can change that.
 
+To build a palette one color after another, constrain the next color by its contrast to the others. The color space then shows which colors are available.
+
 ## Development
 
 You need [mise](https://mise.jdx.dev/). It installs every other tool.
