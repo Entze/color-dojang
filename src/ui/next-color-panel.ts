@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { VISIONS } from "../color/metrics.ts";
 import {
 	type Cell,
 	CHROMA_STEP,
 	COLUMNS,
+	type Constraint,
 	type ContrastConstraint,
 	cellsAt,
 	createTest,
@@ -10,7 +12,9 @@ import {
 	findNearest,
 	MAX_CHROMA,
 	ROWS,
+	withoutMissing,
 } from "../palette/constraints.ts";
+import { DEFAULT_THRESHOLD, isThreshold } from "../palette/groups.ts";
 import { addColor } from "../palette/palette.ts";
 import { isRatio } from "../palette/requirements.ts";
 import type { Store } from "../palette/store.ts";
@@ -23,6 +27,7 @@ import {
 	setText,
 	uniqueId,
 } from "./dom.ts";
+import { VISION_LABELS } from "./visions.ts";
 
 const SIZE = 12;
 const LIMITS = { minimum: "at least", maximum: "at most" } as const;
@@ -39,9 +44,9 @@ const MOVES: Readonly<Record<string, readonly [number, number]>> = {
 /** Shows which colors are available for the next one, and adds it. */
 export function createNextColorPanel(store: Store): Panel {
 	/** The constraints of each palette by its key, because ids repeat between palettes. */
-	const byPalette = new Map<string, readonly ContrastConstraint[]>();
+	const byPalette = new Map<string, readonly Constraint[]>();
 	const own = () => byPalette.get(store.palette.key) ?? [];
-	const setOwn = (constraints: readonly ContrastConstraint[]) => {
+	const setOwn = (constraints: readonly Constraint[]) => {
 		byPalette.set(store.palette.key, constraints);
 	};
 	let chroma = 0.12;
@@ -82,6 +87,67 @@ export function createNextColorPanel(store: Store): Panel {
 		render();
 		news.textContent = "The constraint was added.";
 	});
+
+	const visions = VISIONS.map((vision) => ({
+		vision,
+		box: el("input", { type: "checkbox", checked: true }),
+	}));
+	const others = el("div", { className: "choices" });
+	const boxes = new Map<string, HTMLInputElement>();
+	const difference = el("input", {
+		type: "number",
+		id: uniqueId("difference"),
+		min: "0",
+		max: "100",
+		step: "any",
+	});
+	setText(difference, String(DEFAULT_THRESHOLD));
+	const separate = button("Add difference constraint", () => {
+		const minimum = difference.valueAsNumber;
+		const colors = [...boxes].flatMap(([id, box]) => (box.checked ? [id] : []));
+		const chosen = visions.flatMap(({ vision, box }) =>
+			box.checked ? [vision] : [],
+		);
+		if (!isThreshold(minimum)) {
+			news.textContent = "The difference lies between 0 and 100.";
+		} else if (colors.length === 0 || chosen.length === 0) {
+			news.textContent = "Choose at least one color and one vision.";
+		} else {
+			setOwn([...own(), { colors, visions: chosen, minimum }]);
+			setText(difference, difference.value);
+			render();
+			news.textContent = "The constraint was added.";
+		}
+	});
+
+	/** Offers every color of the palette and keeps what the user chose. */
+	function renderOthers(): void {
+		const { colors } = store.palette;
+		const signature = JSON.stringify(colors.map(({ id, name }) => [id, name]));
+		if (others.dataset["colors"] === signature) return;
+		others.dataset["colors"] = signature;
+		const known = new Map(boxes);
+		boxes.clear();
+		for (const { id } of colors)
+			boxes.set(
+				id,
+				known.get(id) ?? el("input", { type: "checkbox", checked: true }),
+			);
+		others.replaceChildren(
+			...colors.map(({ id, name }) =>
+				el("label", {}, boxes.get(id) ?? "", name),
+			),
+		);
+	}
+
+	function describe(constraint: Constraint): string {
+		const nameOf = (id: string) =>
+			store.palette.colors.find((color) => color.id === id)?.name ?? "";
+		if (!("colors" in constraint))
+			return `Contrast with ${nameOf(constraint.color)}: ${LIMITS[constraint.limit]} ${constraint.ratio}:1`;
+		const seenBy = constraint.visions.map((vision) => VISION_LABELS[vision]);
+		return `Difference from ${constraint.colors.map(nameOf).join(", ")}: at least ${constraint.minimum} for ${seenBy.join(", ")}`;
+	}
 
 	const slider = el("input", {
 		type: "range",
@@ -224,23 +290,27 @@ export function createNextColorPanel(store: Store): Panel {
 	function render(): void {
 		const { colors } = store.palette;
 		// The others stay, because undo can bring their colors back.
-		const active = own().filter(({ color }) =>
-			colors.some(({ id }) => id === color),
-		);
+		const active = own().flatMap((original) => {
+			const shown = withoutMissing(store.palette, original);
+			return shown ? [{ original, shown }] : [];
+		});
 		const chosen = reference.value;
 		reference.replaceChildren(
 			...colors.map(({ id, name }) => new Option(name, id)),
 		);
 		if (colors.some(({ id }) => id === chosen)) reference.value = chosen;
 		setInert(constrain, colors.length === 0);
+		renderOthers();
+		setInert(separate, colors.length === 0);
 
 		list.replaceChildren(
-			...active.map((constraint) => {
-				const name = colors.find(({ id }) => id === constraint.color)?.name;
-				const text = `Contrast with ${name}: ${LIMITS[constraint.limit]} ${constraint.ratio}:1`;
+			...active.map(({ original, shown }) => {
+				const text = describe(shown);
 				const remove = button("Remove", () => {
-					const index = active.indexOf(constraint);
-					setOwn(own().filter((other) => other !== constraint));
+					const index = active.findIndex(
+						(entry) => entry.original === original,
+					);
+					setOwn(own().filter((other) => other !== original));
 					render();
 					focus(index);
 					news.textContent = "The constraint was removed.";
@@ -251,7 +321,10 @@ export function createNextColorPanel(store: Store): Panel {
 		);
 		list.hidden = active.length === 0;
 		news.textContent = "";
-		test = createTest(store.palette, active);
+		test = createTest(
+			store.palette,
+			active.map(({ shown }) => shown),
+		);
 		draw();
 	}
 
@@ -280,6 +353,30 @@ export function createNextColorPanel(store: Store): Panel {
 			labelled("Limit", limit),
 			labelled("Contrast ratio (x:1)", ratio),
 			constrain,
+		),
+		el(
+			"fieldset",
+			{},
+			el("legend", {}, "Distinguishable from"),
+			others,
+			el(
+				"fieldset",
+				{},
+				el("legend", {}, "For these kinds of vision"),
+				el(
+					"div",
+					{ className: "choices" },
+					...visions.map(({ vision, box }) =>
+						el("label", {}, box, VISION_LABELS[vision]),
+					),
+				),
+			),
+			el(
+				"div",
+				{ className: "new-requirement" },
+				labelled("Minimum difference of the next color", difference),
+				separate,
+			),
 		),
 		news,
 		el(

@@ -1,12 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /** Constraints on the next color, and the part of the color space that meets them. */
-import { wcagLuminance } from "culori";
+import {
+	converter,
+	differenceCiede2000,
+	type Lab65,
+	wcagLuminance,
+} from "culori";
+import { simulate, type Vision } from "../color/metrics.ts";
 import {
 	type Coordinates,
 	fromCoordinates,
 	type Hex,
 	isDisplayable,
+	rgbOf,
 	toCoordinates,
 } from "../color/schema.ts";
 import type { Palette } from "./palette.ts";
@@ -17,6 +24,16 @@ export interface ContrastConstraint {
 	readonly limit: "minimum" | "maximum";
 	readonly ratio: number;
 }
+
+export interface DifferenceConstraint {
+	/** The ids of the colors that the next one has to differ from. */
+	readonly colors: readonly string[];
+	readonly visions: readonly Vision[];
+	/** The minimum color difference. */
+	readonly minimum: number;
+}
+
+export type Constraint = ContrastConstraint | DifferenceConstraint;
 
 /** The map shows hue from left to right and lightness from bottom to top. */
 export const COLUMNS = 72;
@@ -67,25 +84,68 @@ export function cellsAt(chroma: number): readonly Cell[] {
 	return cells;
 }
 
+const toLab = converter("lab65");
+const ciede2000 = differenceCiede2000();
+const seen = new Map<string, Lab65>();
+
+/** A color as a vision sees it, ready for comparisons. The map asks often. */
+function labOf(color: Hex, vision: Vision): Lab65 {
+	const key = `${vision} ${color}`;
+	const known = seen.get(key);
+	if (known) return known;
+	const lab = toLab(rgbOf(simulate(color, vision)));
+	seen.set(key, lab);
+	return lab;
+}
+
+/** Leaves out colors that were removed. Undefined if the constraint lost its meaning. */
+export function withoutMissing(
+	{ colors }: Palette,
+	constraint: Constraint,
+): Constraint | undefined {
+	const exists = (id: string) => colors.some((color) => color.id === id);
+	if (!("colors" in constraint))
+		return exists(constraint.color) ? constraint : undefined;
+	const left = constraint.colors.filter(exists);
+	if (left.length === constraint.colors.length) return constraint;
+	return left.length > 0 ? { ...constraint, colors: left } : undefined;
+}
+
 /** Makes a fast test for many cells. Constraints on missing colors do not count. */
 export function createTest(
 	palette: Palette,
-	constraints: readonly ContrastConstraint[],
+	constraints: readonly Constraint[],
 ): (cell: Cell) => boolean {
-	const limits = constraints.flatMap(({ color, limit, ratio }) => {
-		const reference = palette.colors.find(({ id }) => id === color);
-		return reference
-			? [{ luminance: wcagLuminance(reference.color), limit, ratio }]
-			: [];
+	const colorOf = (id: string) =>
+		palette.colors.find((color) => color.id === id)?.color;
+	const tests = constraints.flatMap((constraint) => {
+		if ("colors" in constraint) {
+			const { colors, visions, minimum } = constraint;
+			return colors.flatMap((id) => {
+				const color = colorOf(id);
+				if (!color) return [];
+				return visions.map((vision) => {
+					const reference = labOf(color, vision);
+					return (candidate: Hex) =>
+						ciede2000(labOf(candidate, vision), reference) >= minimum;
+				});
+			});
+		}
+		const color = colorOf(constraint.color);
+		if (!color) return [];
+		const { limit, ratio } = constraint;
+		const reference = wcagLuminance(color);
+		return [
+			(_: Hex, luminance: number) => {
+				const lighter = Math.max(reference, luminance) + 0.05;
+				const darker = Math.min(reference, luminance) + 0.05;
+				const contrast = lighter / darker;
+				return limit === "minimum" ? contrast >= ratio : contrast <= ratio;
+			},
+		];
 	});
-	return (cell) =>
-		cell.color !== undefined &&
-		limits.every(({ luminance, limit, ratio }) => {
-			const lighter = Math.max(luminance, cell.luminance) + 0.05;
-			const darker = Math.min(luminance, cell.luminance) + 0.05;
-			const contrast = lighter / darker;
-			return limit === "minimum" ? contrast >= ratio : contrast <= ratio;
-		});
+	return ({ color, luminance }) =>
+		color !== undefined && tests.every((meets) => meets(color, luminance));
 }
 
 /** The chroma closest to the given one at which the map has an available color. */
