@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- The notice about an opened link no longer disappears if the link is followed right after the start.
+
 ## [0.11.0] - 2026-12-19
 
 ### Added
