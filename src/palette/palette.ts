@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+/** The palette and the changes that a user can make to it. Palettes are never mutated. */
+import { fromCoordinates, type Hex, toCoordinates } from "../color/schema.ts";
+
+export interface PaletteColor {
+	/** Identifies the color within its palette, even if its name changes. */
+	readonly id: string;
+	readonly name: string;
+	readonly color: Hex;
+}
+
+export interface Palette {
+	readonly title: string;
+	readonly colors: readonly PaletteColor[];
+}
+
+export const EXAMPLE: Palette = {
+	title: "My palette",
+	colors: [
+		{ id: "c1", name: "background", color: "#f7f5f0" },
+		{ id: "c2", name: "text", color: "#1f2a2e" },
+		{ id: "c3", name: "primary", color: "#2f6f5e" },
+		{ id: "c4", name: "accent", color: "#c8553d" },
+		{ id: "c5", name: "highlight", color: "#e9b44c" },
+	],
+};
+
+/** Names are compared the way people read them: case and spacing do not matter. */
+function comparable(name: string): string {
+	return name.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+/** Whether another color of the palette already has the name. */
+export function isNameTaken(
+	palette: Palette,
+	name: string,
+	except?: string,
+): boolean {
+	return palette.colors.some(
+		(color) =>
+			color.id !== except && comparable(color.name) === comparable(name),
+	);
+}
+
+function unusedName(palette: Palette): string {
+	for (let i = palette.colors.length + 1; ; i++)
+		if (!isNameTaken(palette, `color ${i}`)) return `color ${i}`;
+}
+
+function unusedId(palette: Palette): string {
+	const numbers = palette.colors.map(({ id }) => Number(id.slice(1)));
+	return `c${Math.max(0, ...numbers) + 1}`;
+}
+
+/** A color whose hue is far away from the last one, as a start for editing. */
+function suggestColor(palette: Palette): Hex {
+	const last = palette.colors.at(-1)?.color ?? "#2f6f5e";
+	const hue = (toCoordinates(last, "oklch")[2] + 137.5) % 360;
+	return fromCoordinates([65, 0.12, hue], "oklch");
+}
+
+/** Adds a color at the end and returns its id along with the palette. */
+export function addColor(
+	palette: Palette,
+	color: Hex = suggestColor(palette),
+): { palette: Palette; id: string } {
+	const id = unusedId(palette);
+	const added = { id, name: unusedName(palette), color };
+	return { palette: { ...palette, colors: [...palette.colors, added] }, id };
+}
+
+export function removeColor(palette: Palette, id: string): Palette {
+	return {
+		...palette,
+		colors: palette.colors.filter((color) => color.id !== id),
+	};
+}
+
+/** Moves a color by a number of positions, but not beyond the ends. */
+export function moveColor(
+	palette: Palette,
+	id: string,
+	offset: number,
+): Palette {
+	const from = palette.colors.findIndex((color) => color.id === id);
+	const moved = palette.colors[from];
+	if (!moved) return palette;
+	const to = Math.min(palette.colors.length - 1, Math.max(0, from + offset));
+	if (to === from) return palette;
+	const colors = palette.colors.filter((color) => color.id !== id);
+	colors.splice(to, 0, moved);
+	return { ...palette, colors };
+}
+
+function change(
+	palette: Palette,
+	id: string,
+	changes: Partial<Omit<PaletteColor, "id">>,
+): Palette {
+	return {
+		...palette,
+		colors: palette.colors.map((color) =>
+			color.id === id ? { ...color, ...changes } : color,
+		),
+	};
+}
+
+export function recolor(palette: Palette, id: string, color: Hex): Palette {
+	return change(palette, id, { color });
+}
+
+/** Renames a color. Returns undefined if the name is empty or already taken. */
+export function renameColor(
+	palette: Palette,
+	id: string,
+	name: string,
+): Palette | undefined {
+	const trimmed = name.trim();
+	if (trimmed === "" || isNameTaken(palette, trimmed, id)) return undefined;
+	return change(palette, id, { name: trimmed });
+}

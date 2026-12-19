@@ -19,6 +19,10 @@ const NOT_A_COLOR =
 
 export interface ColorEditor {
 	readonly element: HTMLElement;
+	/** The color that is being edited. */
+	readonly color: Hex;
+	/** Says which color is being edited. */
+	setName(name: string): void;
 	/** Shows another color without calling `onChange`. */
 	show(color: Hex): void;
 }
@@ -176,5 +180,14 @@ export function createColorEditor(
 		fields,
 	);
 	element.setAttribute("aria-labelledby", heading.id);
-	return { element, show };
+	return {
+		element,
+		get color() {
+			return color;
+		},
+		setName(name) {
+			heading.textContent = `Color: ${name}`;
+		},
+		show,
+	};
 }
