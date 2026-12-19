@@ -34,17 +34,21 @@ export function resolveRoles(
 ): Record<Role, Hex> {
 	const roles = Object.keys(ROLES) as Role[];
 	const found = new Map<Role, PaletteColor>();
-	for (const role of roles) {
-		const color =
-			colors.find(({ id }) => id === assigned[role]) ??
-			colors.find(({ name }) => name.trim().toLowerCase() === role);
-		if (color) found.set(role, color);
-	}
-	const free = colors.filter((color) => ![...found.values()].includes(color));
-	for (const role of roles) {
-		const color = found.has(role) ? undefined : free.shift();
-		if (color) found.set(role, color);
-	}
+	const isFree = (color: PaletteColor) => ![...found.values()].includes(color);
+	// One rule after the other for all roles, so that a guess for one role never
+	// takes a color that another role has a better claim to.
+	const rules: ((color: PaletteColor, role: Role) => boolean)[] = [
+		({ id }, role) => id === assigned[role],
+		(color, role) => isFree(color) && color.name.trim().toLowerCase() === role,
+		isFree,
+	];
+	for (const matches of rules)
+		for (const role of roles) {
+			const color = found.has(role)
+				? undefined
+				: colors.find((candidate) => matches(candidate, role));
+			if (color) found.set(role, color);
+		}
 	const text = found.get("text")?.color;
 	const background =
 		found.get("background")?.color ?? (text ? blackOrWhite(text) : "#ffffff");

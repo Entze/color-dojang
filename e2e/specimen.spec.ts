@@ -128,3 +128,38 @@ test("text stays readable when the background is removed", async ({ page }) => {
 	await expect(body).toHaveCSS("background-color", "rgb(255, 255, 255)");
 	await expect(body).toHaveCSS("color", "rgb(31, 42, 46)");
 });
+
+test("the focus stays in the specimen when a link is activated", async ({
+	page,
+}) => {
+	await page.locator(".stage").scrollIntoViewIfNeeded();
+	const link = specimen(page).getByRole("link", { name: "Products" });
+	await link.focus();
+	await page.evaluate(() => {
+		document.querySelector("iframe")?.setAttribute("data-old", "");
+	});
+	await page.keyboard.press("Enter");
+	await expect(page.locator("iframe[data-old]")).toHaveCount(0);
+	await expect(page.locator("iframe:not([aria-hidden])")).toBeFocused();
+});
+
+test("no specimen is wider than a narrow frame", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 640 });
+	const choice = panel(page).getByLabel("Specimen", { exact: true });
+	const values = await choice
+		.locator("option")
+		.evaluateAll((options) =>
+			options.map((o) => (o as HTMLOptionElement).value),
+		);
+	for (const value of values) {
+		await choice.selectOption(value);
+		const label = await choice.locator("option:checked").textContent();
+		await expect(
+			page.locator(`iframe[title="Specimen: ${label}"]:not([aria-hidden])`),
+		).toHaveCount(1);
+		const excess = await specimen(page)
+			.locator("html")
+			.evaluate((html) => html.scrollWidth - html.clientWidth);
+		expect(excess, value).toBeLessThanOrEqual(0);
+	}
+});

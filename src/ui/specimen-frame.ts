@@ -36,11 +36,13 @@ export function createSpecimenFrame(): SpecimenFrame {
 			}
 			loaded = true;
 			loading = undefined;
+			const focused = visible && document.activeElement === visible;
 			visible?.remove();
 			visible = frame;
 			frame.title = title;
 			frame.removeAttribute("aria-hidden");
 			frame.removeAttribute("tabindex");
+			if (focused) frame.focus();
 			// Changes that came in the meantime are shown at once.
 			if (wanted !== html) load(wanted);
 		});

@@ -37,6 +37,13 @@ describe("roles", () => {
 		}
 	});
 
+	it("keeps text readable when its color is assigned to the background", () => {
+		const dark = resolveRoles(EXAMPLE, { background: "c2" });
+		expect([dark.background, dark.text]).toEqual(["#1f2a2e", "#f7f5f0"]);
+		const light = resolveRoles(EXAMPLE, { text: "c1" });
+		expect(light.background).not.toBe(light.text);
+	});
+
 	it("fills roles with colors that have none yet", () => {
 		const colors = EXAMPLE.colors.map((color) =>
 			color.name === "background" ? { ...color, name: "paper" } : color,
@@ -73,6 +80,13 @@ describe("buildDocument", () => {
 		const content = { html: "<p>Hi</p>", css: "" };
 		expect(buildDocument(content, new Map())).not.toContain("filter:");
 		expect(buildDocument(content, new Map(), "deutan")).toContain("filter:url");
+	});
+
+	it("removes nested frames, which can hide link elements", () => {
+		const html = `<IFRAME srcdoc="&lt;link rel=preconnect href='//a.example'&gt;"></IFRAME>`;
+		expect(buildDocument({ html, css: "" }, new Map())).not.toMatch(
+			/<iframe\b/i,
+		);
 	});
 
 	it("removes link elements, which can connect to servers", () => {

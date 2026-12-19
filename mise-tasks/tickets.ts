@@ -24,10 +24,12 @@ function findBase(): string | undefined {
 	return ["HEAD", "MERGE_HEAD"]
 		.filter((head) => git("rev-parse", "--quiet", "--verify", head))
 		.map((head) => git("merge-base", "origin/main", head)?.trim())
-		.reduce((older, newer) =>
-			older && newer && git("merge-base", older, newer)?.trim() === older
-				? newer
-				: older || newer,
+		.reduce(
+			(older, newer) =>
+				older && newer && git("merge-base", older, newer)?.trim() === older
+					? newer
+					: older || newer,
+			undefined as string | undefined,
 		);
 }
 
