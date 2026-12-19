@@ -14,6 +14,8 @@ export interface PaletteColor {
 }
 
 export interface Palette {
+	/** Identifies the palette among the saved ones. Changes and undo keep it. */
+	readonly key: string;
 	readonly title: string;
 	readonly colors: readonly PaletteColor[];
 	readonly requirements: readonly Requirement[];
@@ -23,6 +25,7 @@ export interface Palette {
 }
 
 export const EXAMPLE: Palette = {
+	key: "example",
 	title: "My palette",
 	colors: [
 		{ id: "c1", name: "background", color: "#f7f5f0" },
@@ -46,6 +49,11 @@ export const EXAMPLE: Palette = {
 	],
 };
 
+/** A key that no other palette has, also in other browsers. */
+export function newKey(): string {
+	return crypto.randomUUID();
+}
+
 /**
  * Names are compared the way people read them: case, spacing, invisible
  * characters and the encoding of accents do not matter.
@@ -65,11 +73,11 @@ export function isNameEmpty(name: string): boolean {
 
 /** Whether another color of the palette already has the name. */
 export function isNameTaken(
-	palette: Palette,
+	{ colors }: Pick<Palette, "colors">,
 	name: string,
 	except?: string,
 ): boolean {
-	return palette.colors.some(
+	return colors.some(
 		(color) =>
 			color.id !== except && comparable(color.name) === comparable(name),
 	);
@@ -80,9 +88,22 @@ function unusedName(palette: Palette): string {
 		if (!isNameTaken(palette, `color ${i}`)) return `color ${i}`;
 }
 
+/** The highest number in an id since the application was started. */
+let highest = 0;
+
+function noteIds(palette: Palette): void {
+	for (const { id } of palette.colors)
+		highest = Math.max(highest, Number(id.slice(1)));
+}
+
+/**
+ * An id that was not used before, not even by a color that was removed. Undo can
+ * bring that one back, and whatever refers to it.
+ */
 function unusedId(palette: Palette): string {
-	const numbers = palette.colors.map(({ id }) => Number(id.slice(1)));
-	return `c${Math.max(0, ...numbers) + 1}`;
+	noteIds(palette);
+	highest += 1;
+	return `c${highest}`;
 }
 
 /** A color whose hue is far away from the last one, as a start for editing. */
@@ -104,6 +125,7 @@ export function addColor(
 
 /** Removes a color along with everything that refers to it. */
 export function removeColor(palette: Palette, id: string): Palette {
+	noteIds(palette);
 	return {
 		...palette,
 		colors: palette.colors.filter((color) => color.id !== id),

@@ -63,6 +63,8 @@ describe("custom properties", () => {
 		["Accent 2", "--accent-2"],
 		["  Größe/hell ", "--größe-hell"],
 		["色", "--色"],
+		["हिन्दी", "--हिन्दी"],
+		["gru\u0308n", "--gr\u00fcn"],
 		["a;}body{x:y", "--a-body-x-y"],
 		["✦", "--color"],
 	])("names %j %s", (name, expected) => {

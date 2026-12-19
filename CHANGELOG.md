@@ -6,13 +6,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Clicks on links in the example widgets and sites no longer fill the history of the browser.
+
+## [0.9.0] - 2026-12-19
+
 ### Added
 
 - See the widgets and example sites as people with color vision deficiency see them.
 
-### Fixed
+## [0.8.0] - 2026-12-19
 
-- Clicks on links in the example widgets and sites no longer fill the history of the browser.
+### Added
+
+- Save palettes in the browser, and open, duplicate and delete them.
+
+## [0.7.0] - 2026-12-19
+
+### Added
+
+- Constrain the next color by its contrast to colors of the palette, and pick it in the color space.
+
+## [0.6.0] - 2026-12-19
+
+### Added
+
+- Export a palette as CSS, SCSS or JSON in the coordinate schema of your choice.
 
 ## [0.5.0] - 2026-12-19
 
@@ -44,7 +64,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Select colors by their OKLCH, HWB, HSL, HSV or RGB coordinates or in CSS notation.
 
-[Unreleased]: https://github.com/Entze/color-dojang/compare/0.5.0...HEAD
+[Unreleased]: https://github.com/Entze/color-dojang/compare/0.9.0...HEAD
+[0.9.0]: https://github.com/Entze/color-dojang/compare/0.8.0...0.9.0
+[0.8.0]: https://github.com/Entze/color-dojang/compare/0.7.0...0.8.0
+[0.7.0]: https://github.com/Entze/color-dojang/compare/0.6.0...0.7.0
+[0.6.0]: https://github.com/Entze/color-dojang/compare/0.5.0...0.6.0
 [0.5.0]: https://github.com/Entze/color-dojang/compare/0.4.0...0.5.0
 [0.4.0]: https://github.com/Entze/color-dojang/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/Entze/color-dojang/compare/0.2.0...0.3.0

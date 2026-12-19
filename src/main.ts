@@ -1,17 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { EXAMPLE, recolor } from "./palette/palette.ts";
+import { Library } from "./palette/library.ts";
+import { EXAMPLE, newKey, recolor } from "./palette/palette.ts";
 import { Store } from "./palette/store.ts";
 import { createColorEditor } from "./ui/color-editor.ts";
 import { createContrastPanel } from "./ui/contrast-panel.ts";
 import { keepFocus } from "./ui/dom.ts";
+import { createExportPanel } from "./ui/export-panel.ts";
 import { createGroupsPanel } from "./ui/groups-panel.ts";
+import { createLibraryPanel } from "./ui/library-panel.ts";
+import { createNextColorPanel } from "./ui/next-color-panel.ts";
 import { createPalettePanel } from "./ui/palette-panel.ts";
 import { createSpecimenPanel } from "./ui/specimen-panel.ts";
 
 const app = document.querySelector("#app");
 if (!app) throw new Error("the page has no #app element");
 
-const store = new Store(EXAMPLE, "c3");
+const store = new Store({ ...EXAMPLE, key: newKey() }, "c3");
 let shown: string | undefined;
 
 const palettePanel = createPalettePanel(store);
@@ -20,6 +24,9 @@ const panels = [
 	createContrastPanel(store),
 	createGroupsPanel(store),
 	createSpecimenPanel(store),
+	createLibraryPanel(store, new Library(() => localStorage)),
+	createNextColorPanel(store),
+	createExportPanel(store),
 ];
 const editor = createColorEditor("#2f6f5e", (color) => {
 	if (store.selected)

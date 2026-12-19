@@ -35,9 +35,9 @@ const toLinear = (channel: number) => {
 };
 
 /**
- * Browsers round differently than we do. Nobody can see a difference of 3 steps.
- * Firefox calculates in linear light with 8 bits, where one step is many steps
- * of a very dark channel, which is just as invisible.
+ * Browsers round differently than we do, usually by less than 3 steps. Firefox
+ * calculates in linear light with 8 bits, where one step is many steps of a very
+ * dark channel. That can be visible, but adr/0008 accepts it.
  */
 function expectColor(
 	pixel: number[] | undefined,
