@@ -45,7 +45,7 @@ color-dojang (色彩道場) is a web application, hosted on GitHub Pages, where 
 - Use [hk](https://hk.jdx.dev/) for git hooks:
   - Prefer hk's builtins (list them with `hk builtins`) over custom steps.
   - Put slow checks (those only worth running in CI) into the `slow` profile.
-  - Lint GitHub Actions workflows with the `jactionlint` builtin.
+  - Lint GitHub Actions workflows with [arbitre](https://arbitre.jdx.dev/). Use hk's builtin for it as soon as there is one.
 
 ## GitHub Actions Workflows
 
@@ -99,7 +99,7 @@ The `release` workflow runs on every push to `main`:
 7. Create a GitHub release.
 8. Deploy to GitHub Pages.
 
-Runs of the `release` workflow must not overlap.
+Runs of the `release` workflow must not overlap. If a run pushed the commit and the tag but failed before step 7, the next run first completes that release.
 
 You may also release by hand, using hk's `release` profile. A manual release must end in the same state as a release by the workflow.
 
