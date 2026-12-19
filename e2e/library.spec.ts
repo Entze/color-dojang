@@ -191,3 +191,27 @@ test("constraints stay with their palette", async ({ page }) => {
 	await press(page, "Open My palette");
 	await expect(next.getByRole("listitem")).toHaveCount(1);
 });
+
+test("a palette with long names from an earlier version can be opened", async ({
+	page,
+}) => {
+	await page.evaluate(() => {
+		const name = "x".repeat(201);
+		const palette = {
+			version: 1,
+			title: "Old",
+			colors: [{ id: "c1", name, color: "#123456" }],
+			groups: [{ id: "g1", name, members: ["c1"], threshold: 10 }],
+		};
+		localStorage.setItem(
+			"color-dojang/palette/old",
+			JSON.stringify({ savedAt: 1, palette }),
+		);
+	});
+	await page.reload();
+	await press(page, "Open Old");
+	await expect(
+		page.getByRole("textbox", { name: "Name of color 1" }),
+	).toHaveValue("x".repeat(200));
+	await expect(page.getByLabel("Group name")).toHaveValue("x".repeat(200));
+});

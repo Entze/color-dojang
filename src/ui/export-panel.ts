@@ -7,6 +7,7 @@ import {
 	fileName,
 } from "../export/export.ts";
 import type { Store } from "../palette/store.ts";
+import { copyText } from "./clipboard.ts";
 import { button, el, type Panel, uniqueId } from "./dom.ts";
 
 /** Shows the palette in a format for other programs, to copy or to download. */
@@ -28,15 +29,7 @@ export function createExportPanel(store: Store): Panel {
 	news.setAttribute("aria-live", "polite");
 
 	const copy = button("Copy", async () => {
-		try {
-			await navigator.clipboard.writeText(output.value);
-			news.textContent = "Copied to the clipboard.";
-		} catch {
-			output.focus();
-			output.select();
-			news.textContent =
-				"The browser does not allow access to the clipboard. The text is selected, so you can copy it yourself.";
-		}
+		news.textContent = await copyText(output);
 	});
 	const download = button("Download", () => {
 		const id = format.value as FormatId;

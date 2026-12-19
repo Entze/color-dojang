@@ -1,21 +1,65 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Library } from "./palette/library.ts";
-import { EXAMPLE, newKey, recolor } from "./palette/palette.ts";
+import { readLink } from "./palette/link.ts";
+import { EXAMPLE, newKey, type Palette, recolor } from "./palette/palette.ts";
 import { Store } from "./palette/store.ts";
 import { createColorEditor } from "./ui/color-editor.ts";
 import { createContrastPanel } from "./ui/contrast-panel.ts";
-import { keepFocus } from "./ui/dom.ts";
+import { el, keepFocus } from "./ui/dom.ts";
 import { createExportPanel } from "./ui/export-panel.ts";
 import { createGroupsPanel } from "./ui/groups-panel.ts";
 import { createLibraryPanel } from "./ui/library-panel.ts";
 import { createNextColorPanel } from "./ui/next-color-panel.ts";
 import { createPalettePanel } from "./ui/palette-panel.ts";
+import { createSharePanel } from "./ui/share-panel.ts";
 import { createSpecimenPanel } from "./ui/specimen-panel.ts";
 
 const app = document.querySelector("#app");
 if (!app) throw new Error("the page has no #app element");
 
-const store = new Store({ ...EXAMPLE, key: newKey() }, "c3");
+const notice = el("p", { className: "notice" });
+notice.setAttribute("role", "status");
+/** The palette that the notice and the address are about. */
+let linked: Palette | undefined;
+let opening = false;
+
+/** Reads the palette in the address, if there is one, and says what to tell the user. */
+function readAddress(): { palette?: Palette; news: string } {
+	const found = readLink(location.hash, newKey());
+	if (found === "none") return { news: "" };
+	if (found === "damaged")
+		return {
+			news: "The palette in this link cannot be read. The link may be incomplete, or it was made with a newer version of color-dojang. Ask for a new link.",
+		};
+	const title = found.title.trim() || "Untitled";
+	return { palette: found, news: `${title} was opened from a link.` };
+}
+
+const start = readAddress();
+const store = start.palette
+	? new Store(start.palette)
+	: new Store({ ...EXAMPLE, key: newKey() }, "c3");
+// The user followed another link in the same tab. Undo leads back.
+window.addEventListener("hashchange", () => {
+	const { palette, news } = readAddress();
+	opening = true;
+	// An unfinished edit belongs to the palette that is still open.
+	if (document.activeElement instanceof HTMLElement)
+		document.activeElement.blur();
+	if (palette) store.change(palette);
+	opening = false;
+	linked = store.palette;
+	notice.textContent = news;
+});
+
+/** Removes the notice and the link as soon as they no longer describe the palette. */
+function forgetLink(): void {
+	if (opening || store.palette === linked) return;
+	linked = store.palette;
+	notice.textContent = "";
+	if (readLink(location.hash, "") !== "none")
+		history.replaceState(null, "", location.pathname + location.search);
+}
 let shown: string | undefined;
 
 const palettePanel = createPalettePanel(store);
@@ -27,6 +71,7 @@ const panels = [
 	createLibraryPanel(store, new Library(() => localStorage)),
 	createNextColorPanel(store),
 	createExportPanel(store),
+	createSharePanel(store),
 ];
 const editor = createColorEditor("#2f6f5e", (color) => {
 	if (store.selected)
@@ -76,6 +121,14 @@ function render(): void {
 }
 
 store.subscribe(render);
+store.subscribe(forgetLink);
 const [first, ...others] = panels.map(({ element }) => element);
-app.append(first ?? "", editor.element, ...others);
+app.append(notice, first ?? "", editor.element, ...others);
 render();
+linked = store.palette;
+// Screen readers announce changes of an element that they already know.
+requestAnimationFrame(() =>
+	requestAnimationFrame(() => {
+		if (store.palette === linked) notice.textContent = start.news;
+	}),
+);

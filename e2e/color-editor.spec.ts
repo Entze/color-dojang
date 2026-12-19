@@ -77,7 +77,7 @@ test("CSS notation is accepted, and other text is explained", async ({
 	await expect(css).toHaveValue("#663399");
 	await css.fill("nonsense");
 	await css.press("Enter");
-	await expect(page.getByRole("status")).toContainText(
+	await expect(page.locator(".color-editor").getByRole("status")).toContainText(
 		"cannot be read as an opaque color",
 	);
 	await expect(page.locator(".swatch")).toHaveCSS(
@@ -89,7 +89,7 @@ test("CSS notation is accepted, and other text is explained", async ({
 test("the user is told when a color had to be moved into sRGB", async ({
 	page,
 }) => {
-	const status = page.getByRole("status");
+	const status = page.locator(".color-editor").getByRole("status");
 	await page.getByRole("spinbutton", { name: "Chroma" }).fill("0.33");
 	await expect(status).toContainText("nearest displayable color");
 	await page.getByRole("spinbutton", { name: "Chroma" }).fill("0.01");
@@ -131,13 +131,13 @@ test("numbers outside of the range are limited and explained", async ({
 	await page.getByLabel("Coordinate schema").selectOption("RGB");
 	const red = page.getByRole("spinbutton", { name: "Red" });
 	await red.fill("300");
-	await expect(page.getByRole("status")).toHaveText(
+	await expect(page.locator(".color-editor").getByRole("status")).toHaveText(
 		"Red ranges from 0 to 255.",
 	);
 	await red.blur();
 	await expect(red).toHaveValue("255");
 	await red.fill("200");
-	await expect(page.getByRole("status")).toBeEmpty();
+	await expect(page.locator(".color-editor").getByRole("status")).toBeEmpty();
 });
 
 test("a gray keeps its hue when the schema changes", async ({ page }) => {
@@ -155,8 +155,10 @@ test("a limited number can also lead to a color outside of sRGB", async ({
 	page,
 }) => {
 	await page.getByRole("spinbutton", { name: "Chroma" }).fill("5");
-	await expect(page.getByRole("status")).toContainText("ranges from 0 to 0.33");
-	await expect(page.getByRole("status")).toContainText(
+	await expect(page.locator(".color-editor").getByRole("status")).toContainText(
+		"ranges from 0 to 0.33",
+	);
+	await expect(page.locator(".color-editor").getByRole("status")).toContainText(
 		"nearest displayable color",
 	);
 });

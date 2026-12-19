@@ -54,11 +54,15 @@ export function newKey(): string {
 	return crypto.randomUUID();
 }
 
+/** The longest names and titles. Longer ones would only slow the application down. */
+export const MAX_NAME = 200;
+export const MAX_TITLE = 500;
+
 /**
  * Names are compared the way people read them: case, spacing, invisible
  * characters and the encoding of accents do not matter.
  */
-function comparable(name: string): string {
+export function comparable(name: string): string {
 	return name
 		.normalize("NFKC")
 		.replace(/\p{Default_Ignorable_Code_Point}/gu, "")
