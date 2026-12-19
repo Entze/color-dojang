@@ -398,20 +398,23 @@ const ATTACKS: Record<
 
 for (const [name, attack] of Object.entries(ATTACKS))
 	test(`nothing gets out: ${name}`, async ({ page, context }) => {
-		let count = 0;
+		// Counted apart, because a request of the control can arrive after its page
+		// was closed.
+		const control: string[] = [];
+		const guarded: string[] = [];
 		const server = createServer((request, response) => {
+			const url = request.url ?? "";
 			// Pages without an address of their own may not reach a local server.
-			if (request.url === "/control")
-				response.setHeader("content-type", "text/html");
-			else if (request.url !== "/favicon.ico") count += 1;
+			if (url === "/page") response.setHeader("content-type", "text/html");
+			else if (url.startsWith("/control/")) control.push(url);
+			else if (url !== "/favicon.ico") guarded.push(url);
 			response.end();
 		});
 		await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
 		const address = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-		const { html, css = "" } = attack(address);
-		const listen = async (target: Page) => {
+		const listen = async (target: Page, seen: string[]) => {
 			await target.exposeFunction("tell", () => {
-				count += 1;
+				seen.push("message");
 			});
 			await target.evaluate(() =>
 				addEventListener("message", () =>
@@ -421,36 +424,40 @@ for (const [name, attack] of Object.entries(ATTACKS))
 		};
 		try {
 			// The control proves that the attack works without protection.
-			const control = await context.newPage();
-			await control.goto(`${address}/control`);
-			await listen(control);
-			await control.evaluate((source) => {
-				const frame = document.createElement("iframe");
-				frame.srcdoc = source;
-				document.body.append(frame);
-			}, `<!doctype html><style>${css}</style>${html}`);
-			if (html.includes('id="go"'))
-				await control
+			const open = attack(`${address}/control`);
+			const other = await context.newPage();
+			await other.goto(`${address}/page`);
+			await listen(other, control);
+			await other.evaluate(
+				(source) => {
+					const frame = document.createElement("iframe");
+					frame.srcdoc = source;
+					document.body.append(frame);
+				},
+				`<!doctype html><style>${open.css ?? ""}</style>${open.html}`,
+			);
+			if (open.html.includes('id="go"'))
+				await other
 					.frameLocator("iframe")
 					.locator("#go")
 					.click({ noWaitAfter: true });
 			await expect
-				.poll(() => count, {
+				.poll(() => control.length, {
 					message: "the control has to get out",
 					timeout: 5000,
 				})
 				.toBeGreaterThan(0);
-			await control.close();
+			await other.close();
 
-			count = 0;
-			await listen(page);
+			const { html, css = "" } = attack(`${address}/guarded`);
+			await listen(page, guarded);
 			await load(page, `${html}<p>loaded</p>`, css);
 			await expect(specimen(page).getByText("loaded")).toBeVisible();
 			const go = specimen(page).locator("#go");
 			if (html.includes('id="go"')) await go.click({ noWaitAfter: true });
 			// Silence cannot be awaited, so give the attack some time.
 			await page.waitForTimeout(500);
-			expect(count).toBe(0);
+			expect(guarded).toEqual([]);
 		} finally {
 			server.closeAllConnections();
 			server.close();
