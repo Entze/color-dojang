@@ -84,31 +84,44 @@ test("small screens have the list at the top, and words stay whole", async ({
 	).toBe(true);
 });
 
-test("the bar never covers the focused control", async ({ page }) => {
-	// A low window leaves the least space next to the bar.
-	await page.setViewportSize({ width: 1280, height: 480 });
-	await page.getByRole("link", { name: "Source code" }).focus();
-	const hidden: string[] = [];
-	for (let i = 0; i < 200; i++) {
-		await page.keyboard.press("Shift+Tab");
-		const state = await page.evaluate(() => {
-			const { activeElement } = document;
-			const bar = document.querySelector(".parts");
-			if (!bar || !activeElement || activeElement === document.body)
-				return "end";
-			if (bar.contains(activeElement)) return "end";
-			const covered =
-				activeElement.getBoundingClientRect().bottom <=
-				bar.getBoundingClientRect().bottom;
-			return covered
-				? (activeElement.getAttribute("aria-label") ?? activeElement.id)
-				: "";
-		});
-		if (state === "end") break;
-		if (state) hidden.push(state);
-	}
-	expect(hidden).toEqual([]);
-});
+for (const [name, style] of [
+	["", "html {}"],
+	// WebKit ignores the space that is reserved for the bar.
+	[" without reserved space", "html { scroll-padding: 0 !important }"],
+] as const)
+	test(`the bar never covers the focused control${name}`, async ({ page }) => {
+		// A low window leaves the least space next to the bar.
+		await page.setViewportSize({ width: 1280, height: 480 });
+		await page.addStyleTag({ content: style });
+		await page.getByRole("link", { name: "Source code" }).focus();
+		const hidden: string[] = [];
+		let visited = 0;
+		for (let i = 0; i < 200; i++) {
+			await page.keyboard.press("Shift+Tab");
+			const state = await page.evaluate(async () => {
+				// The page may correct the position in the next frame.
+				for (let frame = 0; frame < 2; frame++)
+					await new Promise((done) => requestAnimationFrame(done));
+				const { activeElement } = document;
+				const bar = document.querySelector(".parts");
+				if (!bar || !activeElement || activeElement === document.body)
+					return "end";
+				if (bar.contains(activeElement)) return "end";
+				const covered =
+					activeElement.getBoundingClientRect().bottom <=
+					bar.getBoundingClientRect().bottom;
+				return covered
+					? (activeElement.getAttribute("aria-label") ?? activeElement.id)
+					: "";
+			});
+			if (state === "end") break;
+			visited += 1;
+			if (state) hidden.push(state);
+		}
+		expect(hidden).toEqual([]);
+		// Otherwise the loop would prove nothing.
+		expect(visited).toBeGreaterThan(40);
+	});
 
 test("a bar with several lines does not cover the headings", async ({
 	page,
