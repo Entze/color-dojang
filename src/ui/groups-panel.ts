@@ -10,7 +10,7 @@ import {
 	removeGroup,
 	toggleMember,
 } from "../palette/groups.ts";
-import { isNameEmpty } from "../palette/palette.ts";
+import { isNameEmpty, MAX_NAME } from "../palette/palette.ts";
 import type { Store } from "../palette/store.ts";
 import {
 	button,
@@ -67,6 +67,7 @@ export function createGroupsPanel(store: Store): Panel {
 		const title = el("h3", { id: uniqueId("group") });
 		const name = el("input", { type: "text", id: uniqueId("name") });
 		name.autocomplete = "off";
+		name.maxLength = MAX_NAME;
 		name.addEventListener("change", () => {
 			const entered = name.value.trim();
 			const empty = isNameEmpty(entered);

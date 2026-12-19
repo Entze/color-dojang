@@ -88,6 +88,36 @@ describe("fromData", () => {
 	});
 });
 
+describe("foreign data", () => {
+	it("leaves room for new ids and keeps what refers to the old ones", () => {
+		const data = {
+			version: 1,
+			title: "T".repeat(600),
+			colors: ["a", "b"].map((name, i) => ({
+				id: `c${999999998 + i}`,
+				name,
+				color: "#000000",
+			})),
+			requirements: [{ pair: ["c999999999", "c999999998"], minimum: 3 }],
+			groups: [
+				{ id: "g999999999", name: "g", members: ["c999999999"], threshold: 5 },
+			],
+			roles: { text: "c999999999" },
+		};
+		const palette = fromData(data, "k");
+		expect(palette?.colors.map(({ id }) => id)).toEqual(["c1", "c2"]);
+		expect(palette?.requirements).toEqual([{ pair: ["c2", "c1"], minimum: 3 }]);
+		expect(palette?.groups[0]).toMatchObject({ id: "g1", members: ["c2"] });
+		expect(palette?.roles).toEqual({ text: "c2" });
+		expect(palette?.title).toHaveLength(500);
+	});
+
+	it("rejects names that are too long", () => {
+		const colors = [{ id: "c1", name: "a".repeat(201), color: "#000000" }];
+		expect(fromData({ ...copy(), colors }, "k")).toBeUndefined();
+	});
+});
+
 describe("limits", () => {
 	it("keep the number of pairs in all groups small", () => {
 		const colors = Array.from({ length: 200 }, (_, i) => ({

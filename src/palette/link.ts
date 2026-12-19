@@ -6,6 +6,14 @@ import { fromData, toData } from "./serialize.ts";
 
 const PREFIX = "#palette=";
 
+/** FNV-1a with 32 bits. It finds accidental changes, and is no protection against others. */
+function checksum(text: string): string {
+	let hash = 0x811c9dc5;
+	for (let i = 0; i < text.length; i++)
+		hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193) >>> 0;
+	return hash.toString(36);
+}
+
 export function toLink(palette: Palette, address: string): string {
 	const bytes = new TextEncoder().encode(JSON.stringify(toData(palette)));
 	let binary = "";
@@ -15,7 +23,7 @@ export function toLink(palette: Palette, address: string): string {
 		.replaceAll("/", "_")
 		.replace(/=+$/, "");
 	const url = new URL(address);
-	url.hash = `${PREFIX}${text}`;
+	url.hash = `${PREFIX}${text}.${checksum(text)}`;
 	return url.href;
 }
 
@@ -26,11 +34,10 @@ export function readLink(
 ): Palette | "none" | "damaged" {
 	if (!fragment.startsWith(PREFIX)) return "none";
 	try {
-		const text = fragment
-			.slice(PREFIX.length)
-			.replaceAll("-", "+")
-			.replaceAll("_", "/");
-		const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+		const [text = "", sum] = fragment.slice(PREFIX.length).split(".");
+		if (sum !== checksum(text)) return "damaged";
+		const base64 = text.replaceAll("-", "+").replaceAll("_", "/");
+		const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
 		const json = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 		return fromData(JSON.parse(json), key) ?? "damaged";
 	} catch {

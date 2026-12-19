@@ -19,29 +19,47 @@ if (!app) throw new Error("the page has no #app element");
 
 const notice = el("p", { className: "notice" });
 notice.setAttribute("role", "status");
+/** The palette that the notice and the address are about. */
+let linked: Palette | undefined;
+let opening = false;
 
-/** Opens the palette that the address contains, if there is one. */
-function openLink(): Palette | undefined {
-	const linked = readLink(location.hash, newKey());
-	if (linked === "none") return undefined;
-	if (linked === "damaged") {
-		notice.textContent =
-			"The palette in this link cannot be read. The link may be incomplete, or it was made with a newer version of color-dojang. Ask for a new link.";
-		return undefined;
-	}
-	notice.textContent = `${linked.title.trim() || "Untitled"} was opened from a link. Save it if you want to keep it.`;
-	return linked;
+/** Reads the palette in the address, if there is one, and says what to tell the user. */
+function readAddress(): { palette?: Palette; news: string } {
+	const found = readLink(location.hash, newKey());
+	if (found === "none") return { news: "" };
+	if (found === "damaged")
+		return {
+			news: "The palette in this link cannot be read. The link may be incomplete, or it was made with a newer version of color-dojang. Ask for a new link.",
+		};
+	const title = found.title.trim() || "Untitled";
+	return { palette: found, news: `${title} was opened from a link.` };
 }
 
-const linked = openLink();
-const store = linked
-	? new Store(linked)
+const start = readAddress();
+const store = start.palette
+	? new Store(start.palette)
 	: new Store({ ...EXAMPLE, key: newKey() }, "c3");
 // The user followed another link in the same tab. Undo leads back.
 window.addEventListener("hashchange", () => {
-	const palette = openLink();
+	const { palette, news } = readAddress();
+	opening = true;
+	// An unfinished edit belongs to the palette that is still open.
+	if (document.activeElement instanceof HTMLElement)
+		document.activeElement.blur();
 	if (palette) store.change(palette);
+	opening = false;
+	linked = store.palette;
+	notice.textContent = news;
 });
+
+/** Removes the notice and the link as soon as they no longer describe the palette. */
+function forgetLink(): void {
+	if (opening || store.palette === linked) return;
+	linked = store.palette;
+	notice.textContent = "";
+	if (readLink(location.hash, "") !== "none")
+		history.replaceState(null, "", location.pathname + location.search);
+}
 let shown: string | undefined;
 
 const palettePanel = createPalettePanel(store);
@@ -103,6 +121,14 @@ function render(): void {
 }
 
 store.subscribe(render);
+store.subscribe(forgetLink);
 const [first, ...others] = panels.map(({ element }) => element);
 app.append(notice, first ?? "", editor.element, ...others);
 render();
+linked = store.palette;
+// Screen readers announce changes of an element that they already know.
+requestAnimationFrame(() =>
+	requestAnimationFrame(() => {
+		if (store.palette === linked) notice.textContent = start.news;
+	}),
+);

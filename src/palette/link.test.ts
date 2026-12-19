@@ -11,7 +11,7 @@ describe("links", () => {
 		const palette = renameColor(EXAMPLE, "c1", "背景 ✓ <&>") ?? EXAMPLE;
 		const link = toLink(palette, address);
 		expect(link).toMatch(
-			/^https:\/\/example\.com\/color-dojang\/\?a=b#palette=[\w-]+$/,
+			/^https:\/\/example\.com\/color-dojang\/\?a=b#palette=[\w-]+\.[\da-z]+$/,
 		);
 		expect(readLink(fragmentOf(link), "new")).toEqual({
 			...palette,
@@ -22,6 +22,15 @@ describe("links", () => {
 	it("are ignored if they contain something else", () => {
 		expect(readLink("", "k")).toBe("none");
 		expect(readLink("#main", "k")).toBe("none");
+	});
+
+	it("are damaged if a single character was changed", () => {
+		const fragment = fragmentOf(toLink(EXAMPLE, address));
+		for (let i = "#palette=".length; i < fragment.length; i++) {
+			const other = fragment[i] === "A" ? "B" : "A";
+			const changed = fragment.slice(0, i) + other + fragment.slice(i + 1);
+			expect(readLink(changed, "k"), `position ${i}`).toBe("damaged");
+		}
 	});
 
 	it("are damaged if a part is missing or wrong", () => {

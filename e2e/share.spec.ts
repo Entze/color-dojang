@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, type Page, test } from "@playwright/test";
+import { toLink } from "../src/palette/link.ts";
+import { fromData } from "../src/palette/serialize.ts";
 
 const panel = (page: Page) =>
 	page.getByRole("region", { name: "Share", exact: true });
@@ -106,12 +108,47 @@ test("a palette that is too large for a link is explained", async ({
 		color: "#123456",
 	}));
 	const data = { version: 1, title: "Big", colors };
-	const text = Buffer.from(JSON.stringify(data)).toString("base64url");
-	await page.goto(`./#palette=${text}`);
+	const palette = fromData(data, "key");
+	if (!palette) throw new Error("the palette is not valid");
+	await page.goto(toLink(palette, page.url()));
 	await page.reload();
 	await expect(title(page)).toHaveValue("Big");
 	await expect(link(page)).toBeVisible();
 	await page.getByRole("button", { name: "Add color" }).click();
 	await expect(panel(page).getByText("too large for a link")).toBeVisible();
 	await expect(link(page)).toBeHidden();
+});
+
+test("the notice and the address last until the palette is changed", async ({
+	page,
+}) => {
+	const address = await link(page).inputValue();
+	await page.goto(address);
+	await page.reload();
+	await expect(notice(page)).toHaveText("My palette was opened from a link.");
+	await page.reload();
+	await expect(notice(page)).toHaveText("My palette was opened from a link.");
+	await title(page).fill("Mine");
+	await expect(notice(page)).toBeEmpty();
+	expect(new URL(page.url()).hash).toBe("");
+	// The same link can be followed again.
+	await page.evaluate((url) => {
+		location.href = url;
+	}, address);
+	await expect(title(page)).toHaveValue("My palette");
+});
+
+test("an unfinished edit does not end up in the linked palette", async ({
+	page,
+}) => {
+	const address = await link(page).inputValue();
+	const name = page.getByRole("textbox", { name: "Name of color 1" });
+	await name.fill("unfinished");
+	await page.evaluate((url) => {
+		location.href = url;
+	}, address);
+	await expect(notice(page)).toContainText("was opened from a link.");
+	await expect(name).toHaveValue("background");
+	await page.getByRole("button", { name: "Undo" }).click();
+	await expect(name).toHaveValue("unfinished");
 });

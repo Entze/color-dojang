@@ -4,6 +4,7 @@ import { isReadable } from "../palette/serialize.ts";
 import type { Store } from "../palette/store.ts";
 import { copyText } from "./clipboard.ts";
 import { button, el, type Panel, uniqueId } from "./dom.ts";
+import { LIMITS } from "./limits.ts";
 
 /** Shows a link that contains the palette. */
 export function createSharePanel(store: Store): Panel {
@@ -21,7 +22,7 @@ export function createSharePanel(store: Store): Panel {
 	const tooLarge = el(
 		"p",
 		{},
-		"This palette is too large for a link. It can have up to 200 colors, 100 groups and 1000 requirements, and a single group up to 100 colors.",
+		`This palette is too large for a link. ${LIMITS}`,
 	);
 	const field = el(
 		"div",

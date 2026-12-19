@@ -8,8 +8,10 @@ import type { Hex } from "../color/schema.ts";
 import { ROLES, type Role } from "../specimen/roles.ts";
 import { type Group, isThreshold } from "./groups.ts";
 import {
+	comparable,
 	isNameEmpty,
-	isNameTaken,
+	MAX_NAME,
+	MAX_TITLE,
 	type Palette,
 	type PaletteColor,
 } from "./palette.ts";
@@ -28,23 +30,38 @@ type Data = Readonly<Record<string, unknown>>;
 const isData = (value: unknown): value is Data =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 const isText = (value: unknown): value is string => typeof value === "string";
+const isName = (value: unknown): value is string =>
+	isText(value) && value.length <= MAX_NAME && !isNameEmpty(value);
 
 /** The key is left out, because it belongs to the place where a palette is saved. */
 export function toData({ key: _, ...palette }: Palette): Data {
 	return { version: VERSION, ...palette };
 }
 
+/**
+ * Ids count upwards, so those of foreign data could leave no room for new ones.
+ * Usual ids stay as they are, because constraints refer to them.
+ */
+function shorten(prefix: string, ids: readonly string[]): Map<string, string> {
+	const usual = ids.every((id) => Number(id.slice(1)) <= 1_000_000);
+	return new Map(ids.map((id, i) => [id, usual ? id : `${prefix}${i + 1}`]));
+}
+
 function readColors(value: unknown): PaletteColor[] | undefined {
 	if (!Array.isArray(value) || value.length > MAX_COLORS) return undefined;
+	const ids = new Set<string>();
+	const names = new Set<string>();
 	const colors: PaletteColor[] = [];
 	for (const item of value) {
 		if (!isData(item)) return undefined;
 		const { id, name, color } = item;
 		if (!isText(id) || !/^c\d{1,9}$/.test(id)) return undefined;
-		if (!isText(name) || isNameEmpty(name)) return undefined;
+		if (!isName(name)) return undefined;
 		if (!isText(color) || !/^#[0-9a-f]{6}$/.test(color)) return undefined;
-		if (colors.some((other) => other.id === id)) return undefined;
-		if (isNameTaken({ colors }, name)) return undefined;
+		const compared = comparable(name);
+		if (ids.has(id) || names.has(compared)) return undefined;
+		ids.add(id);
+		names.add(compared);
 		colors.push({ id, name, color: color as Hex });
 	}
 	return colors;
@@ -63,7 +80,7 @@ function readGroup(value: unknown): Group | undefined {
 	if (!isData(value) || !Array.isArray(value["members"])) return undefined;
 	const { id, name, threshold } = value;
 	if (!isText(id) || !/^g\d{1,9}$/.test(id)) return undefined;
-	if (!isText(name) || isNameEmpty(name)) return undefined;
+	if (!isName(name)) return undefined;
 	if (typeof threshold !== "number" || !isThreshold(threshold))
 		return undefined;
 	const members = [...new Set(value["members"].filter(isText))];
@@ -78,7 +95,12 @@ export function fromData(data: unknown, key: string): Palette | undefined {
 	if (!isData(data) || data["version"] !== VERSION) return undefined;
 	const colors = readColors(data["colors"]);
 	if (!colors) return undefined;
-	const exists = (id: string) => colors.some((color) => color.id === id);
+	const newIds = shorten(
+		"c",
+		colors.map(({ id }) => id),
+	);
+	const translate = (ids: readonly string[]) =>
+		ids.flatMap((id) => newIds.get(id) ?? []);
 	const list = (name: string): unknown[] =>
 		Array.isArray(data[name]) ? (data[name] as unknown[]) : [];
 
@@ -87,34 +109,45 @@ export function fromData(data: unknown, key: string): Palette | undefined {
 	for (const item of list("groups").slice(0, MAX_GROUPS)) {
 		const group = readGroup(item);
 		if (!group || groups.some(({ id }) => id === group.id)) continue;
-		const members = group.members.filter(exists);
+		const members = translate(group.members);
 		pairs += (members.length * (members.length - 1)) / 2;
 		if (pairs > MAX_PAIRS) break;
 		groups.push({ ...group, members });
 	}
+	const groupIds = shorten(
+		"g",
+		groups.map(({ id }) => id),
+	);
 	const assigned = isData(data["roles"]) ? data["roles"] : {};
 	const roles = Object.fromEntries(
 		(Object.keys(ROLES) as Role[]).flatMap((role) => {
 			const id = assigned[role];
-			return isText(id) && exists(id) ? [[role, id]] : [];
+			const color = isText(id) ? newIds.get(id) : undefined;
+			return color ? [[role, color]] : [];
 		}),
 	);
 	const requirements: Requirement[] = [];
 	const seen = new Set<string>();
 	for (const item of list("requirements").slice(0, MAX_REQUIREMENTS)) {
 		const requirement = readRequirement(item);
-		if (!requirement?.pair.every(exists)) continue;
-		const pair = pairKey(requirement.pair);
-		if (seen.has(pair)) continue;
-		seen.add(pair);
-		requirements.push(requirement);
+		if (!requirement) continue;
+		const [a, b] = translate(requirement.pair);
+		if (!a || !b || seen.has(pairKey([a, b]))) continue;
+		seen.add(pairKey([a, b]));
+		requirements.push({ pair: [a, b], minimum: requirement.minimum });
 	}
 	return {
 		key,
-		title: isText(data["title"]) ? data["title"] : "",
-		colors,
+		title: isText(data["title"]) ? data["title"].slice(0, MAX_TITLE) : "",
+		colors: colors.map((color) => ({
+			...color,
+			id: newIds.get(color.id) ?? color.id,
+		})),
 		requirements,
-		groups,
+		groups: groups.map((group) => ({
+			...group,
+			id: groupIds.get(group.id) ?? group.id,
+		})),
 		roles,
 	};
 }

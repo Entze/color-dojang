@@ -491,6 +491,9 @@ canvas {
 	background: var(--panel);
 }
 
+/* Not hidden, so that screen readers know it before it has a text. */
 .notice:empty {
-	display: none;
+	margin-bottom: -1.5rem;
+	padding: 0;
+	border: 0;
 }

@@ -2,6 +2,8 @@
 import {
 	addColor,
 	isNameEmpty,
+	MAX_NAME,
+	MAX_TITLE,
 	moveColor,
 	type PaletteColor,
 	removeColor,
@@ -32,6 +34,7 @@ export function createPalettePanel(store: Store): Panel {
 	const heading = el("h2", { id: uniqueId("palette") }, "Palette");
 	const title = el("input", { type: "text", id: uniqueId("title") });
 	title.autocomplete = "off";
+	title.maxLength = MAX_TITLE;
 	const list = el("ol", { className: "colors" });
 	const news = el("p", { className: "message" });
 	news.setAttribute("aria-live", "polite");
@@ -71,6 +74,7 @@ export function createPalettePanel(store: Store): Panel {
 		select.append(chip);
 		const name = el("input", { type: "text" });
 		name.autocomplete = "off";
+		name.maxLength = MAX_NAME;
 		name.addEventListener("change", () => {
 			const entered = name.value.trim();
 			const renamed = renameColor(store.palette, id, entered);
