@@ -33,7 +33,7 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
           cache: false
       # An earlier run may have failed after it pushed the commit and the tag.
@@ -105,7 +105,7 @@ jobs:
         with:
           ref: refs/tags/${{ needs.release.outputs.version }}
           persist-credentials: false
-      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
           cache: false
       - run: pnpm install --frozen-lockfile
